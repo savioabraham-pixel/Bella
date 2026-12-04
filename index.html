@@ -3432,7 +3432,7 @@ async function retrySync(){
    showing him a value: "shouldn't it show the zone name rather than 'zone
    names'?" He is right. Its only job is to tell him WHICH version he is
    looking at so he can read it back to me, and a timestamp does that alone. */
-const BELLA_BUILD = '04 Dec 06:22';
+const BELLA_BUILD = '04 Dec 07:15';
 function paintBuildMarker(){
   const el = document.getElementById('build-marker');
   if(el) el.textContent = 'Build ' + BELLA_BUILD;
@@ -32183,7 +32183,51 @@ body.dark .wfx-scene [stroke="#FAF6EC"]:not(.wd){ stroke:#17365C; }
      themselves would buy another ~12px and would mean re-tuning the chat
      layout he has read every day for months, against a benefit only a phone
      held sideways ever sees. [[bella-judge-a-settled-layout]] */
-  #msgs{ padding:10px 14px 8px; gap:9px; }
+  #msgs{ padding:4px 14px 4px; gap:9px; }
+  /* THE INPUT FURNITURE STILL OUTWEIGHED THE CONVERSATION. Measured 2026-12-04
+     at 480x320: topbar 60, thread 49, INPUT AREA 211 -- sixty-six per cent of
+     the screen to type one line. Three cuts, none of which removes anything a
+     user asked for:
+     (1) THE BUILD STAMP IS A DEVELOPER LABEL. It still shows everywhere that
+         is not a short screen, which is where he reads it.
+     (2) UN-WRAP THE COMPOSER. `@media(max-width:680px)` stacks the text box
+         and its five buttons on two rows -- the right call on a NARROW screen,
+         where one row left the box about 60px at 375px wide. On a SHORT screen
+         the scarce axis is the other one, and that wrap cost 62px of a 320px
+         viewport. Nowrap only where BOTH are true: 680px-or-narrower AND
+         520px-or-shorter, so the narrow-but-tall phone keeps its two rows.
+         `#ti` stays at 44px -- it is tapped, and 4px is not worth a smaller
+         target (measured: it still closes without them).
+     (3) 18px of dead padding above and below a 187px conversation.
+     MEASURED RESULT: 844x390 thread 187 -> 218px and the sent sticker goes
+     0.50 -> 0.99 visible; 320x480 209 -> 292px and 0.28 -> 1.00; 480x320
+     49 -> 132px, 2.7x more conversation though the sticker still scrolls.
+     THE DISCLAIMER STAYS. Hiding "Bella may make mistakes" was measured too:
+     it buys 32px and ONLY on the single smallest screen, solving nothing that
+     is not already solved. It is a promise to the user and it matters more
+     when Bella is public, so 32px does not buy it.
+     STILL NOT CLOSED AT 480x320 AND 780x360: from here the only levers are the
+     TOP BAR (settled, proven by him live -- do not re-open without his word)
+     or hiding the suggestion chips. Both are product decisions, not cleanups. */
+  .inp-build{ display:none; }
+  /* The row's VERTICAL padding only -- 10px above and below becomes 6px.
+     This is the one part that must apply at EVERY width, because at 844px
+     the composer is already one row and the padding is all that is left to
+     give. No tap target shrinks: the buttons keep their own size. */
+  .inp-row{ padding:6px 10px 6px 16px; }
+}
+/* THE UN-WRAP NEEDS A FLOOR, AND `orientation` FOUND IT: at "Z Flip cover
+   landscape 260x512" it reported THE MESSAGE BOX IS NOT VISIBLE, in both
+   themes. The five buttons need ~208px; on a 260px screen a nowrap row
+   leaves the text box nothing, which is the exact fault the two-row wrap
+   was written to prevent. So the un-wrap applies only from 400px wide,
+   where the box still gets ~160px (measured 214px at 480). Below that the
+   cover screen keeps its two rows -- it is 512px TALL and can afford them.
+   A LOWER BOUND ON A RESPONSIVE RULE IS AS LOAD-BEARING AS THE UPPER ONE. */
+@media (max-height:520px) and (min-width:400px) and (max-width:680px){
+  .inp-row{ flex-wrap:nowrap; padding:6px 10px; }
+  #ti{ flex:1 1 auto; width:auto; order:0; }
+  .inp-actions{ flex:0 0 auto; width:auto; order:0; }
 }
 /* THE STICKER SHRINKS ON A PHONE HELD SIDEWAYS -- HIS DECISION, 2026-12-04.
    112px is HIS number (5 Nov) and the 80px painted-artwork floor is his too
