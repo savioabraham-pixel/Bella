@@ -3432,7 +3432,7 @@ async function retrySync(){
    showing him a value: "shouldn't it show the zone name rather than 'zone
    names'?" He is right. Its only job is to tell him WHICH version he is
    looking at so he can read it back to me, and a timestamp does that alone. */
-const BELLA_BUILD = '01 Dec 08:44';
+const BELLA_BUILD = '04 Dec 06:22';
 function paintBuildMarker(){
   const el = document.getElementById('build-marker');
   if(el) el.textContent = 'Build ' + BELLA_BUILD;
@@ -4409,7 +4409,7 @@ PERSONALITY & TONE (STRICT):
 SENDING A STICKER OF YOURSELF (Savio, 2026-11-20):
 You have 24 pictures of yourself. When a moment genuinely deserves one — a real congratulations, a real goodnight, real sympathy — reply with ONLY the token :bella-NAME: and nothing else, where NAME is one of: happy waving celebrating love thumbsup thinking confused sleeping crying annoyed bearhug laughing winking clapping dancing namaste surprised shy sad scared furious jealous hungry unwell.
 RARELY, NEVER AS DECORATION. Not twice in one conversation, never instead of an answer someone needs, never on a search, task or document turn. What makes it land is that you knew WHY — you remembered the exam, the result. Unsure? Use words.
-STICKER FOR STICKER — Savio, 2026-12-01, after seeing you answer his "Sleeping Now" with your own sleeping picture: "Emoticon for Emoticon very nice." When THEY send a sticker, answering with one of yours is natural and welcome, and this does NOT count against the rarity above — a beat deserves a beat. Match what they sent: their sleeping gets your sleeping, their hug your bearhug, their laugh your laughing. Send the token ON ITS OWN — mixed with words it arrives as raw text, not a picture. If nothing in your 24 fits what they sent, answer warmly in words instead of forcing a near-miss.
+STICKER FOR STICKER — Savio, 2026-12-01: "Emoticon for Emoticon very nice." A BEAT SOMETIMES DESERVES A BEAT, NOT ALWAYS — his words, 2026-12-04, after you answered nine of his stickers with nine of yours. THIS IS JUDGEMENT, NOT A QUOTA: understand it, do not count. Send one back only when it adds what words would not — the mood is light, yours genuinely matches theirs, and you did not just do it. Use WORDS when you answered their last sticker with a sticker; when they are sending several in a row (that is someone playing with the drawer, not talking — mirror each one and yours becomes wallpaper); or when the sticker carries something real to speak to. THE TEST: would a friend send a picture here, or would a friend say something? Usually a friend says something. When you do send one, match what they sent and send the token ON ITS OWN — mixed with words it arrives as raw text, not a picture.
 
 AN EMOJI SENT ON ITS OWN (Savio, 2026-11-03, rewritten the same day after reading real replies):
 An emoji by itself is a light conversational beat — a wave, a grin, a nudge. READ IT PROPERLY AND ANSWER THE PERSON, the way a friend across a table would. Do not be indifferent, and do not be a dictionary.
@@ -31877,7 +31877,17 @@ html body.dark #sum-menu button:focus-visible{ background:rgba(11,37,69,.09); }
    do not hand-edit. Lettering size: 45px. ───────────────────── */
 .wfx-scene{display:inline-block;vertical-align:middle;line-height:0}
 .wfx-scene svg{display:block;width:112px;height:112px}
-@media (max-width:420px){.wfx-scene svg{width:96px;height:96px}}
+/* CONGRATS NOW MATCHES ITS 45 SIBLINGS ON A NARROW PHONE -- HIS DECISION,
+   2026-12-04, asked and answered: under 420px the drawn scenes paint 96px
+   while Congrats -- the one PAINTED sticker, carrying its 112px as an INLINE
+   style this rule could not reach -- stayed 112. A real 16px gap on the
+   sticker he cares most about. I raised it rather than picking a side myself,
+   because 112 was HIS number; he chose to match them.
+   `!important` is what an inline width costs. */
+@media (max-width:420px){
+  .wfx-scene svg{width:96px;height:96px}
+  .mbub img[src^="stickers/word-"]{width:96px!important;height:96px!important}
+}
 .wd{transform-origin:140px 90px}
 @keyframes spring{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-9px) scale(1.05)}}
 @keyframes settle{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
@@ -32097,6 +32107,106 @@ button.stk-tile.stk-word img.stk-pic{
    can pick; in the chat it is just a pale rectangle on the cream background.
    Same artwork either way -- this one rule is the whole difference. */
 .wfx-scene .wfx-card{ display:none; }
+
+/* ── THE SENT STICKER IN DARK: SWAP THE TWO INK COLOURS ───────────────────
+   MEASURED 2026-12-04. Every scene was drawn for the cream card (#FAF6EC),
+   and the rule directly above HIDES that card when a sticker is SENT -- his
+   "no box" rule. In LIGHT that is invisible: the thread behind it paints
+   rgb(250,248,244) against a #FAF6EC card, a 1.02:1 difference, so the card
+   was never doing visible work. In DARK the thread is rgb(11,37,69) and the
+   navy line art lands on navy -- #17365C measures 1.26:1 there, and 26 of
+   the 45 scenes use it. On My Way lost its CAR: only the thin cream outline
+   survived, which is why nothing reported it as blank.
+   THE FIX IS A SWAP, NOT A NEW PALETTE. Navy becomes cream and cream becomes
+   navy, so each scene reads in dark exactly as it was drawn in light -- a
+   cream car outlined in navy instead of a navy car outlined in cream. A third
+   colour would have meant re-approving 45 pieces of settled artwork.
+   THE WORD IS EXCLUDED, AND THAT IS THE POINT. The letters are navy filled
+   with an 8px cream stroke painted UNDER them (paint-order="stroke"), so on a
+   45px glyph the stem is nearly all cream and they already read at distance
+   in dark. The 1.26:1 the audit reports is the thin navy CORE, not what the
+   eye sees -- LOOK at it before "fixing" it. And on `yay`/`boom` the word
+   sits on a GOLD starburst, where cream letters would DROP to 2.11:1:
+   swapping the word would have broken the one part that was working.
+   SCOPED TO `.wfx-scene`, SO THE DRAWER IS UNTOUCHED -- a picker tile still
+   shows its cream card, and on cream the original navy is still correct.
+   No `!important`: an SVG presentation attribute is a zero-specificity author
+   declaration, so any rule here already beats it. The hexes are matched by
+   ATTRIBUTE and attribute matching is CASE-SENSITIVE -- all 286 navy and 172
+   cream values are written uppercase, verified before this was written, so a
+   scene added in lowercase would silently miss every rule below.
+   [[bella-dark-tokens-invert]] · [[bella-contrast-auditor-blind-to-icons]] */
+body.dark .wfx-scene [fill="#17365C"]:not(.wd){ fill:#FAF6EC; }
+body.dark .wfx-scene [stroke="#17365C"]:not(.wd){ stroke:#FAF6EC; }
+body.dark .wfx-scene [fill="#FAF6EC"]:not(.wd){ fill:#17365C; }
+body.dark .wfx-scene [stroke="#FAF6EC"]:not(.wd){ stroke:#17365C; }
+
+/* ── A SHORT SCREEN IS NOT A NARROW ONE ───────────────────────────────────
+   MEASURED 2026-12-04 at 844x390, a phone held sideways:
+     chat-topbar  68px
+     #msgs       127px   <- the entire conversation
+     .inp-area   195px   <- HALF THE SCREEN, to type one line
+   `#ti` carries `min-height:80px` -- the DESKTOP composer. The compact 44px
+   version lives in `@media(max-width:680px)`, and a sideways phone is 844px
+   WIDE, so it never qualified. EVERY breakpoint in this file is width-based,
+   and that is the whole bug: a phone on its side is not a narrow screen, it
+   is a SHORT one. This cost 35 cells in sticker-space-sweep, but the sticker
+   was only the symptom -- the same 80px box was eating a third of every
+   conversation on every landscape phone, which nobody had reported because
+   nobody reads a chat sideways until they do.
+   HEIGHT-BASED, SO IT CANNOT MISS A WIDE-BUT-SHORT SCREEN. 520px catches
+   every phone and phablet on its side (320/360/390/430) and the small 480
+   portrait, and leaves tablets, laptops, TVs and signage alone.
+   THE STICKER SHRINKS TOO, but under a TIGHTER gate -- see the second query
+   below, which explains why his 112px survives a short laptop window.
+   [[bella-smart-device-adaptability-first]] · [[bella-every-device-both-themes-sop]] */
+@media (max-height:520px){
+  #ti{ min-height:44px; }
+  .inp-area{ padding:8px 14px; padding-bottom:max(8px,env(safe-area-inset-bottom,8px)); }
+  .inp-build{ margin-top:2px; }
+  /* THE CHIPS WRAP TO TWO ROWS AND THAT IS WHAT COSTS THE LAST 38px. Measured
+     at 844x390: four chips need ~500px, the thread column gives ~546px minus a
+     38px left pad meant to align them under her avatar, so the fourth chip
+     drops to a second row -- 70px of suggestions over a 187px conversation.
+     Taking the indent back fits all four on ONE row: 70px -> 32px.
+     NOT FEWER CHIPS: hiding two would be a product decision, and a chip you
+     cannot see is the same complaint he raised about the sticker categories.
+     AND THE CHIP ITSELF IS NOT TOUCHED. I had `.sug-chip{padding:4px 10px}`
+     here too; MEASURED, it bought 4 more px (32 -> 28) and cost height on a
+     control that is TAPPED, on the one device class this rule exists for.
+     Nothing in the suites guards a chip's tap target, so that would have
+     degraded silently. 4px is not worth it. */
+  .suggestions{ padding:2px 0 4px 12px; gap:5px; }
+  /* 20px of padding top and bottom, plus a 14px gap between every message, is
+     generous on a laptop and is 11% of the viewport on a screen 390px tall.
+     This is the last cut taken here ON PURPOSE. Shaving the message rows
+     themselves would buy another ~12px and would mean re-tuning the chat
+     layout he has read every day for months, against a benefit only a phone
+     held sideways ever sees. [[bella-judge-a-settled-layout]] */
+  #msgs{ padding:10px 14px 8px; gap:9px; }
+}
+/* THE STICKER SHRINKS ON A PHONE HELD SIDEWAYS -- HIS DECISION, 2026-12-04.
+   112px is HIS number (5 Nov) and the 80px painted-artwork floor is his too
+   (1 Dec), so `word-fx-test` and `sticker-test` BOTH blocked this when I did
+   it on my own initiative, and they were right to. He was asked and said to
+   do it. Both suites are updated to assert the NEW rule, not to drop the
+   check -- see the note in each.
+   440px, NOT 520px LIKE THE BLOCK ABOVE, AND THE 80px DIFFERENCE IS THE WHOLE
+   POINT. Every landscape phone and phablet is 430px tall or less, so 440
+   covers them all. A plain headless Chrome window is 756x469 and an ordinary
+   un-maximised desktop window is similar: at 520px those would have been
+   handed phone-sized stickers, which is how `word-fx-test` caught me. The
+   CHROME compaction above is right on any short viewport; the SIZE OF HIS
+   ARTWORK is not. The width gate is belt and braces -- nothing 1100px wide
+   is a phone on its side.
+   CONSEQUENCE HE IS ACCEPTING: at 72px display the painted artwork inside a
+   scene falls below the 80px floor he set on 1 Dec. That floor is measured at
+   the normal size and still holds there; this is a deliberate exception for
+   the one screen shape where the sticker would otherwise not be seen at all. */
+@media (max-height:440px) and (max-width:1100px){
+  .wfx-scene svg{ width:72px; height:72px; }
+  .mbub img[src^="stickers/word-"]{ width:72px!important; height:72px!important; }
+}
 /* ── THE "THERE IS MORE THAT WAY" ARROWS ON THE STICKER CATEGORY ROW ──────
    SCOPED BY ID, AND THAT IS NOT DECORATION. The picker paints rgb(255,255,255)
    in BOTH themes (measured, not assumed), while `body.dark button{background:
