@@ -60,10 +60,8 @@ class GeminiProvider:
                 {"role": _ROLE_MAP[turn.role], "parts": [{"text": turn.content}]}
                 for turn in request.turns
             ],
-            "generationConfig": {
-                "temperature": request.temperature,
-                "maxOutputTokens": request.max_output_tokens,
-            },
+            # No temperature: current Gemini models ignore it, and later ones may refuse it.
+            "generationConfig": {"maxOutputTokens": request.max_output_tokens},
         }
 
     async def stream(self, request: GenerationRequest) -> AsyncIterator[Delta]:

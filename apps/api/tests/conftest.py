@@ -13,7 +13,7 @@ from collections.abc import AsyncGenerator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import NullPool, text
+from sqlalchemy import NullPool, make_url, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from app.core.config import Settings, get_settings
@@ -33,6 +33,19 @@ Background: {{ bio }}
 """
 
 
+def require_test_database(url: str) -> None:
+    """Stop the whole run unless `url` names a database that exists to be emptied.
+
+    `clean_db` truncates `users` with CASCADE. The API container points at the development
+    database by default, so a bare `pytest` there would delete every local conversation.
+    """
+    name = make_url(url).database or ""
+    if not name.endswith("_test"):
+        pytest.exit(
+            f"Refusing to run against database {name!r}. Use `make test-api`.", returncode=1
+        )
+
+
 @pytest.fixture(scope="session")
 def settings() -> Settings:
     get_settings.cache_clear()
@@ -47,6 +60,7 @@ def anyio_backend() -> str:
 @pytest.fixture
 async def app_client(settings: Settings) -> AsyncGenerator[AsyncClient, None]:
     """An HTTP client bound to the ASGI app — no network, no port binding."""
+    require_test_database(settings.sqlalchemy_url)
     app = create_app(settings)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -70,6 +84,7 @@ async def app_engine(settings: Settings) -> AsyncGenerator[AsyncEngine, None]:
     event loop, and a pooled connection created on one loop cannot be reused on another
     ("attached to a different loop"). Pooling buys nothing in a test anyway.
     """
+    require_test_database(settings.sqlalchemy_url)
     engine = create_async_engine(settings.sqlalchemy_url, poolclass=NullPool)
     try:
         yield engine
@@ -83,6 +98,7 @@ async def admin_conn(settings: Settings) -> AsyncGenerator[AsyncConnection, None
     url = os.environ.get("TEST_ADMIN_DATABASE_URL") or settings.sqlalchemy_url.replace(
         "bella_app:bella_app_local", "bella_migrator:bella_migrator_local"
     )
+    require_test_database(url)
     engine = create_async_engine(url, poolclass=NullPool)
     async with engine.connect() as conn:
         yield conn

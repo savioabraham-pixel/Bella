@@ -28,7 +28,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.errors import AppError, ConflictError, NotFoundError
+from app.core.errors import AppError, ConflictError, NotFoundError, ProviderError
 from app.core.logging import get_logger
 from app.core.redis import get_redis
 from app.db.models.conversations import Message, Thread
@@ -256,9 +256,14 @@ async def _store(
         # A cancelled reply keeps whatever it had already produced. Discarding it would throw
         # away work the user has already watched appear on screen.
         cancelled = "cancelled" in (assistant.status, result.finish_reason)
+        # A refusal, or a model that spent its whole allowance on thinking. The row keeps its
+        # token counts, because the attempt was billed all the same.
+        empty = None
+        if not cancelled and not result.text.strip():
+            empty = ProviderError("Bella had no answer to that. Try again.", code="empty_reply")
         assistant.content = result.text
-        assistant.status = "cancelled" if cancelled else "complete"
-        assistant.error = None
+        assistant.status = "cancelled" if cancelled else "failed" if empty else "complete"
+        assistant.error = {"code": empty.code, "message": empty.message} if empty else None
         assistant.model = result.model
         assistant.input_tokens = result.input_tokens
         assistant.output_tokens = result.output_tokens
@@ -266,6 +271,8 @@ async def _store(
         assistant.latency_ms = result.latency_ms
         assistant.first_token_ms = result.first_token_ms
 
+    if empty:
+        raise empty
     logger.info(
         "generation_complete",
         provider=result.provider,
@@ -521,6 +528,13 @@ async def regenerate(
             )
         )
     ).scalar_one()
+
+    if previous.seq != next_seq - 1:
+        # The new attempt goes at the end and is written from everything before it, so for
+        # an older reply it would answer the latest question instead of the one it was for.
+        raise ConflictError(
+            "Only the newest reply can be tried again.", code="not_the_newest_reply"
+        )
 
     previous.status = "cancelled"
     replacement = Message(

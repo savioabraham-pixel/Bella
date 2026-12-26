@@ -7,6 +7,8 @@ attempt it replaces, and neither may quietly delete anything.
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
@@ -174,6 +176,38 @@ async def test_regenerating_a_reply_still_being_written_is_refused(
     )
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "generation_in_progress"
+
+
+async def test_only_the_newest_reply_can_be_regenerated(
+    app_client: AsyncClient, clean_db: None
+) -> None:
+    """A new attempt goes at the end, where it would answer the wrong question."""
+    token = await token_for(app_client, "fb_tr5", name="Savio")
+    thread_id = await make_thread(app_client, token)
+    older = await reply_to(app_client, token, thread_id, "a question")
+    await reply_to(app_client, token, thread_id, "another question")
+
+    response = await app_client.post(
+        f"{THREADS_URL}/{thread_id}/messages/{older['id']}/regenerate", headers=bearer(token)
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "not_the_newest_reply"
+
+    rows = await messages_of(app_client, token, thread_id)
+    assert [row["status"] for row in rows] == ["complete"] * 4
+
+
+async def test_a_double_click_on_try_again_makes_one_reply(
+    app_client: AsyncClient, clean_db: None
+) -> None:
+    token = await token_for(app_client, "fb_tr6", name="Savio")
+    thread_id = await make_thread(app_client, token)
+    reply = await reply_to(app_client, token, thread_id, "a question")
+    url = f"{THREADS_URL}/{thread_id}/messages/{reply['id']}/regenerate"
+
+    clicks = await asyncio.gather(*(app_client.post(url, headers=bearer(token)) for _ in range(2)))
+    assert sorted(click.status_code for click in clicks) == [202, 409]
+    assert len(await messages_of(app_client, token, thread_id)) == 3
 
 
 async def test_a_failed_reply_can_be_regenerated(app_client: AsyncClient, clean_db: None) -> None:

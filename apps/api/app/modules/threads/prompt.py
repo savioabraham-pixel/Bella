@@ -131,10 +131,14 @@ async def build_system_prompt(
         local_time=_local_time(user.timezone),
         timezone=user.timezone,
         relationships=[
-            {"name": row.name, "relation": row.relation, "notes": row.notes}
+            {
+                "name": row.name,
+                "relation": row.relation,
+                "notes": None if row.sensitivity == "high" else row.notes,
+            }
             for row in relationships
         ],
-        # Names only. What makes a topic sensitive — a bereavement, an illness — is
+        # Names only, here and above. What makes a topic sensitive — a bereavement, an illness — is
         # exactly what must not be restated back into the prompt.
         sensitive_topics=[row.name for row in relationships if row.sensitivity == "high"],
         memories=list(memories),

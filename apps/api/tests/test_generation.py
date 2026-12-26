@@ -8,14 +8,18 @@ question asked at 2am simply ceased to exist.
 from __future__ import annotations
 
 import json
+import uuid
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.db.models.identity import User
+from app.db.session import session_for_user
 from app.modules.threads.generation import drain
+from app.modules.threads.prompt import build_system_prompt
 from tests.test_auth import bearer
 from tests.test_me import token_for
 from tests.test_threads import make_thread, send
@@ -155,6 +159,30 @@ async def test_provider_failure_leaves_a_retryable_turn(
     assert messages[1]["status"] == "failed"
 
 
+async def test_an_empty_answer_is_a_failure_not_a_reply(
+    app_client: AsyncClient, clean_db: None, admin_conn: AsyncConnection
+) -> None:
+    """Stored as `complete` it would be a blank bubble that nobody is told to retry."""
+    token = await token_for(app_client, "fb_g4b", name="Savio")
+    thread_id = await make_thread(app_client, token)
+
+    accepted = await send(app_client, token, thread_id, "__empty__")
+    assistant_id = str(accepted["assistant_message_id"])
+    first = await stream_reply(app_client, token, assistant_id, thread_id)
+    late = await stream_reply(app_client, token, assistant_id, thread_id)
+
+    for events in (first, late):
+        assert [data["code"] for event, data in events if event == "error"] == ["empty_reply"]
+
+    row = (
+        await admin_conn.execute(
+            text("SELECT status, input_tokens FROM messages WHERE role = 'assistant'")
+        )
+    ).one()
+    assert row.status == "failed"
+    assert row.input_tokens > 0, "it was billed, so it counts towards the daily limit"
+
+
 async def test_generating_twice_returns_the_same_reply(
     app_client: AsyncClient, clean_db: None
 ) -> None:
@@ -200,6 +228,27 @@ async def test_the_prompt_carries_the_users_preferred_name(
         await app_client.get(f"{THREADS_URL}/{thread_id}/messages", headers=bearer(token))
     ).json()["items"]
     assert len(messages) == 2
+
+
+async def test_private_notes_about_a_sensitive_person_stay_out_of_the_prompt(
+    app_client: AsyncClient, clean_db: None
+) -> None:
+    token = await token_for(app_client, "fb_g6b", name="Savio")
+    for person in (
+        {"name": "Asha", "relation": "parent", "notes": "recent loss", "sensitivity": "high"},
+        {"name": "Ravi", "relation": "child", "notes": "plays the cello"},
+    ):
+        response = await app_client.post("/v1/me/relationships", headers=bearer(token), json=person)
+        assert response.status_code == 201, response.text
+
+    user_id = uuid.UUID((await app_client.get(ME_URL, headers=bearer(token))).json()["id"])
+    async with session_for_user(user_id) as db:
+        user = (await db.execute(select(User).where(User.id == user_id))).scalar_one()
+        prompt, _ = await build_system_prompt(db, user, None)
+
+    assert "Asha" in prompt
+    assert "plays the cello" in prompt
+    assert "recent loss" not in prompt
 
 
 async def test_a_thread_gets_a_title_once_it_has_an_exchange(

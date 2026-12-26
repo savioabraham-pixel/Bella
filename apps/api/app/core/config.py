@@ -98,10 +98,10 @@ class Settings(BaseSettings):
 
     # ── providers ────────────────────────────────────────────────────────────
     # "mock" answers in-process: development and CI need no vendor account and no request
-    # is ever billed. Gemini 2.5 Flash is the incumbent, carried over from the legacy
-    # Cloud Run backend so the persona does not change in the same week as the platform.
+    # is ever billed. The legacy Cloud Run backend asks for gemini-2.5-flash; Google has retired
+    # that model and answers with this one, so naming it keeps Bella as she is.
     llm_provider: Literal["mock", "gemini"] = "mock"
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash-lite"
     llm_api_key: SecretStr | None = None
     llm_timeout_seconds: float = 60.0
     llm_max_output_tokens: int = 2048
@@ -145,9 +145,10 @@ class Settings(BaseSettings):
     # the line is not the turn that pays for the summary.
     llm_summary_trigger_ratio: float = 0.7
     llm_summary_target_ratio: float = 0.45
-    llm_summary_max_output_tokens: int = 500
-    # Six words plus slack. A title is one line in a sidebar.
-    llm_title_max_output_tokens: int = 32
+    # Both limits leave room to think. Gemini counts that towards the output, so a limit that
+    # only fits the answer can come back empty.
+    llm_summary_max_output_tokens: int = 1024
+    llm_title_max_output_tokens: int = 256
 
     # Generations left unfinished by a process that died. Swept at startup, and only
     # once they are older than a generation could legitimately take — otherwise one replica

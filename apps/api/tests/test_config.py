@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
+from tests.conftest import require_test_database
 
 
 @pytest.fixture(autouse=True)
@@ -146,3 +147,10 @@ def test_secrets_are_not_rendered_in_repr() -> None:
     settings = _settings(JWT_SECRET="super-secret-value")
 
     assert "super-secret-value" not in repr(settings)
+
+
+def test_the_suite_refuses_a_database_that_is_not_for_tests() -> None:
+    """It empties the tables it is pointed at, and the default is the development database."""
+    require_test_database("postgresql+asyncpg://u:p@db:5432/bella_test")
+    with pytest.raises(pytest.exit.Exception):
+        require_test_database("postgresql+asyncpg://u:p@db:5432/bella")
