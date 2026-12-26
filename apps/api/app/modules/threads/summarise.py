@@ -9,6 +9,9 @@ not before, and it triggers at 70% of budget rather than at 100%. Both are the s
 decision: the turn that crosses the line should not be the turn that pays for the summary.
 By the time the budget is genuinely tight, the summary is already there.
 
+There are two budgets, tokens and turns, because the prompt is cut at whichever comes first.
+A chat of short messages reaches the turn limit long before the token one.
+
 `threads.summary_upto_seq` is the watermark. Turns at or below it are represented by the
 summary and are not also sent verbatim — sending both makes the model read one exchange
 twice and treat the repetition as emphasis.
@@ -18,14 +21,14 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, update
 
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.models.conversations import Message, Thread
 from app.db.models.identity import Profile
+from app.db.session import session_for_user
 from app.modules.threads.prompt import active_template, load_history, render, to_turns
 from app.providers.base import GenerationRequest, Turn
 from app.providers.registry import generate as call_provider
@@ -53,12 +56,14 @@ def _split_at_target(
     the compression candidate.
     """
     target = _budget(settings, settings.llm_summary_target_ratio)
+    max_turns = int(settings.llm_history_turns * settings.llm_summary_target_ratio)
     keep: list[Message] = []
     used = 0
 
     for message in reversed(messages):
         cost = estimate_turn_tokens(Turn(role="user", content=message.content))
-        if len(keep) >= _ALWAYS_VERBATIM_TURNS and used + cost > target:
+        full = used + cost > target or len(keep) >= max_turns
+        if full and len(keep) >= _ALWAYS_VERBATIM_TURNS:
             break
         keep.append(message)
         used += cost
@@ -77,7 +82,6 @@ def _transcript(messages: list[Message], addressed_name: str) -> str:
 
 
 async def maybe_summarise(
-    db: AsyncSession,
     settings: Settings,
     *,
     user_id: uuid.UUID,
@@ -90,48 +94,55 @@ async def maybe_summarise(
     be produced is a degraded next turn, not a reason to fail the reply that just
     succeeded.
     """
-    thread = (await db.execute(select(Thread).where(Thread.id == thread_id))).scalar_one_or_none()
-    if thread is None:  # pragma: no cover — caller just generated into it
-        return False
+    async with session_for_user(user_id) as db:
+        thread = (
+            await db.execute(
+                select(Thread).where(Thread.id == thread_id, Thread.user_id == user_id)
+            )
+        ).scalar_one_or_none()
+        if thread is None:  # pragma: no cover — caller just generated into it
+            return False
 
-    messages = await load_history(
-        db,
-        settings,
-        thread_id=thread_id,
-        user_id=user_id,
-        upto_seq=thread.message_count + 1,
-        after_seq=thread.summary_upto_seq,
-    )
-    # `force` still respects the verbatim floor. Compressing a four-turn conversation on
-    # request would replace the actual words with a description of them for no gain.
-    if len(messages) <= _ALWAYS_VERBATIM_TURNS:
-        return False
+        # Everything the summary does not cover yet, with no limit. The watermark moves past
+        # all of it, so a turn left out here would be in neither the summary nor the prompt.
+        messages = await load_history(
+            db,
+            thread_id=thread_id,
+            user_id=user_id,
+            upto_seq=thread.message_count + 1,
+            after_seq=thread.summary_upto_seq,
+        )
+        # `force` still respects the verbatim floor. Compressing a four-turn conversation on
+        # request would replace the actual words with a description of them for no gain.
+        if len(messages) <= _ALWAYS_VERBATIM_TURNS:
+            return False
 
-    turns = to_turns(messages)
-    over_trigger = estimate_prompt_tokens("", turns) >= _budget(
-        settings, settings.llm_summary_trigger_ratio
-    )
-    if not (force or over_trigger):
-        return False
+        trigger = settings.llm_summary_trigger_ratio
+        over_trigger = (
+            estimate_prompt_tokens("", to_turns(messages)) >= _budget(settings, trigger)
+            or len(messages) >= settings.llm_history_turns * trigger
+        )
+        if not (force or over_trigger):
+            return False
 
-    compress, _keep = _split_at_target(messages, settings)
-    if force and not compress:
-        # Under the target, so the split kept everything. Compress all but the floor.
-        compress = messages[:-_ALWAYS_VERBATIM_TURNS]
-    if not compress:
-        return False
+        compress, _keep = _split_at_target(messages, settings)
+        if force and not compress:
+            # Under the target, so the split kept everything. Compress all but the floor.
+            compress = messages[:-_ALWAYS_VERBATIM_TURNS]
+        if not compress:
+            return False
 
-    profile = (
-        await db.execute(select(Profile).where(Profile.user_id == user_id))
-    ).scalar_one_or_none()
-    addressed_name = (profile.preferred_name if profile else None) or "They"
+        profile = (
+            await db.execute(select(Profile).where(Profile.user_id == user_id))
+        ).scalar_one_or_none()
+        addressed_name = (profile.preferred_name if profile else None) or "They"
 
-    version = await active_template(db, SUMMARY_PROMPT_NAME)
-    system = render(
-        version.template,
-        addressed_name=addressed_name,
-        previous_summary=thread.summary,
-    )
+        version = await active_template(db, SUMMARY_PROMPT_NAME)
+        system = render(
+            version.template,
+            addressed_name=addressed_name,
+            previous_summary=thread.summary,
+        )
 
     request = GenerationRequest(
         system=system,
@@ -152,14 +163,27 @@ async def maybe_summarise(
         logger.warning("summarisation_empty")
         return False
 
-    thread.summary = result.text.strip()
-    thread.summary_upto_seq = compress[-1].seq
-    await db.flush()
+    async with session_for_user(user_id) as db:
+        saved = (
+            await db.execute(
+                update(Thread)
+                .where(
+                    Thread.id == thread_id,
+                    Thread.user_id == user_id,
+                    # Another pass may have finished while the model was writing this one.
+                    Thread.summary_upto_seq == thread.summary_upto_seq,
+                )
+                .values(summary=result.text.strip(), summary_upto_seq=compress[-1].seq)
+                .returning(Thread.id)
+            )
+        ).scalar_one_or_none()
+    if saved is None:
+        return False
 
     logger.info(
         "thread_summarised",
         compressed_turns=len(compress),
-        upto_seq=thread.summary_upto_seq,
+        upto_seq=compress[-1].seq,
         output_tokens=result.output_tokens,
     )
     return True

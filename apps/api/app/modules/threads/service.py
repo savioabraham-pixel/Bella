@@ -25,11 +25,13 @@ from sqlalchemy import (
     func,
     literal,
     select,
+    text,
     tuple_,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.errors import (
     BadRequestError,
     ConflictError,
@@ -167,6 +169,66 @@ async def _assert_thread_quota(db: AsyncSession, user_id: uuid.UUID) -> None:
             "You have reached your conversation limit. Delete a conversation to start a new one.",
             code="thread_quota_exceeded",
             details={"used": used, "limit": limit},
+        )
+
+
+async def tokens_used_today(db: AsyncSession, user_id: uuid.UUID) -> int:
+    """Tokens this person's replies cost over the last 24 hours.
+
+    Summed from the rows that record them, over a rolling window, so there is no counter to
+    drift and no reset job to forget.
+
+    shortcut: titles and summaries are not counted, they are at most one small call per
+    reply; record their usage when a bill has to add up exactly.
+    """
+    used = await db.execute(
+        select(
+            func.sum(
+                func.coalesce(Message.input_tokens, 0) + func.coalesce(Message.output_tokens, 0)
+            )
+        ).where(Message.user_id == user_id, Message.created_at > _day_ago())
+    )
+    return int(used.scalar_one() or 0)
+
+
+def _day_ago() -> ColumnElement[dt.datetime]:
+    return func.now() - text("interval '24 hours'")
+
+
+async def assert_token_quota(db: AsyncSession, settings: Settings, user_id: uuid.UUID) -> None:
+    """Refuse a reply that would start beyond the daily allowance.
+
+    Replies being written have no usage recorded yet, so each counts as the largest it could
+    be, and the row is locked so that they are counted one at a time. Otherwise a script opening
+    a thousand at once would find the meter at zero every time.
+    """
+    limit = (
+        await db.execute(
+            select(UserQuota.tokens_limit_daily)
+            .where(UserQuota.user_id == user_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if limit is None:
+        limit = 1_000_000
+
+    in_flight = (
+        await db.execute(
+            select(func.count())
+            .select_from(Message)
+            .where(
+                Message.user_id == user_id,
+                Message.status == "streaming",
+                Message.created_at > _day_ago(),
+            )
+        )
+    ).scalar_one()
+    largest_reply = settings.llm_context_budget_tokens + settings.llm_max_output_tokens
+
+    if await tokens_used_today(db, user_id) + in_flight * largest_reply >= limit:
+        raise QuotaExceededError(
+            "You have reached today's limit. Please try again later.",
+            code="token_quota_exceeded",
         )
 
 

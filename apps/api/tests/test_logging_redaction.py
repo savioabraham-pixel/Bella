@@ -7,7 +7,15 @@ precisely so that a future call site cannot get it wrong — these tests hold th
 
 from __future__ import annotations
 
-from app.core.logging import REDACTED, redact_processor
+import pytest
+import structlog
+from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from app.core.config import Settings
+from app.core.logging import REDACTED, configure_logging, redact_processor
+from app.db.session import get_session_factory
 
 
 def _process(**event: object) -> dict[str, object]:
@@ -101,3 +109,30 @@ def test_bare_ten_digit_number_is_still_treated_as_a_phone() -> None:
     result = _process(event="otp", reason="tried 9876543210 twice")
 
     assert "9876543210" not in str(result["reason"])
+
+
+def test_the_text_of_an_exception_is_scrubbed(settings: Settings) -> None:
+    """Postgres puts the offending value in its message, so a traceback is free text too."""
+    configure_logging(settings)
+    line: object = {
+        "event": "database_error",
+        "exc_info": ValueError("Key (email)=(alice@example.com) already exists"),
+    }
+    for processor in structlog.get_config()["processors"]:
+        line = processor(None, "error", line)
+
+    assert "already exists" in str(line)
+    assert "alice@example.com" not in str(line)
+
+
+@pytest.mark.integration
+async def test_a_database_error_does_not_carry_the_values_being_written(
+    app_client: AsyncClient,
+) -> None:
+    private = "my father passed away " * 20
+    async with get_session_factory()() as session:
+        with pytest.raises(DBAPIError) as raised:
+            await session.execute(
+                text("INSERT INTO feature_flags (key) VALUES (:value)"), {"value": private}
+            )
+    assert "passed away" not in str(raised.value)

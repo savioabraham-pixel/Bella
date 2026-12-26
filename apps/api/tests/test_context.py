@@ -210,9 +210,54 @@ async def test_the_conversation_survives_compression(
     assert "item 0" in messages[0]["content"]
 
 
+@pytest.mark.integration
+async def test_no_short_message_is_ever_neither_sent_nor_summarised(
+    app_client: AsyncClient, clean_db: None, admin_conn: AsyncConnection, settings: Settings
+) -> None:
+    """Short messages reach the turn limit long before the token one.
+
+    Sixty of them used to leave the first twenty out of the prompt and out of the summary.
+    """
+    token = await token_for(app_client, "fb_c7", name="Savio")
+    thread_id = await make_thread(app_client, token)
+    await admin_conn.execute(
+        text("""
+            INSERT INTO messages (thread_id, user_id, seq, role, content, status)
+            SELECT t.id, t.user_id, n, CASE WHEN n % 2 = 1 THEN 'user' ELSE 'assistant' END,
+                   'fact number ' || n || '.', 'complete'
+            FROM threads t, generate_series(1, 60) n WHERE t.id = :id
+        """),
+        {"id": thread_id},
+    )
+    await admin_conn.execute(
+        text("UPDATE threads SET message_count = 60 WHERE id = :id"), {"id": thread_id}
+    )
+    await admin_conn.commit()
+
+    await reply_to(app_client, token, thread_id, "and one more")
+
+    row = (
+        (
+            await admin_conn.execute(
+                text("SELECT summary, summary_upto_seq FROM threads WHERE id = :id"),
+                {"id": thread_id},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    # The mock echoes its transcript, so the summary shows exactly what it was given.
+    for seq in range(1, row["summary_upto_seq"] + 1):
+        assert f"fact number {seq}." in row["summary"]
+    # Everything newer still fits in the prompt, with room for the next turn.
+    assert 62 - row["summary_upto_seq"] < settings.llm_history_turns
+
+
 # ── orphan recovery (integration) ─────────────────────────────────────────────
 @pytest.mark.integration
+@pytest.mark.parametrize("abandoned_as", ["pending", "streaming"])
 async def test_orphaned_generations_are_failed_after_the_grace_period(
+    abandoned_as: str,
     app_client: AsyncClient,
     clean_db: None,
     admin_conn: AsyncConnection,
@@ -229,10 +274,10 @@ async def test_orphaned_generations_are_failed_after_the_grace_period(
     await admin_conn.execute(
         text("""
             UPDATE messages
-            SET status = 'streaming', created_at = now() - interval '1 hour'
+            SET status = :status, created_at = now() - interval '1 hour'
             WHERE thread_id = :id AND role = 'assistant'
         """),
-        {"id": thread_id},
+        {"id": thread_id, "status": abandoned_as},
     )
     await admin_conn.commit()
 

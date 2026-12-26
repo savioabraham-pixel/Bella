@@ -33,6 +33,7 @@ from app.modules.me.schemas import (
     RelationshipResponse,
     RelationshipUpdate,
 )
+from app.modules.threads.service import tokens_used_today
 
 logger = get_logger(__name__)
 
@@ -237,7 +238,9 @@ async def get_quotas(db: AsyncSession, user_id: uuid.UUID) -> QuotasResponse:
         memories=QuotaUsage(used=memories_used, limit=quota.memories_limit),
         threads=QuotaUsage(used=threads_used, limit=quota.threads_limit),
         storage_bytes=QuotaUsage(used=quota.storage_bytes_used, limit=quota.storage_limit_bytes),
-        tokens_today=QuotaUsage(used=quota.tokens_used_today, limit=quota.tokens_limit_daily),
+        tokens_today=QuotaUsage(
+            used=await tokens_used_today(db, user_id), limit=quota.tokens_limit_daily
+        ),
     )
 
 

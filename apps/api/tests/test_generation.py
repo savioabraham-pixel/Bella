@@ -15,6 +15,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.modules.threads.generation import drain
 from tests.test_auth import bearer
 from tests.test_me import token_for
 from tests.test_threads import make_thread, send
@@ -53,6 +54,8 @@ async def stream_reply(
     )
     assert response.status_code == 200, response.text
     assert response.headers["content-type"].startswith("text/event-stream")
+    # Naming and summarising run after `done`; tests that look at their result need them over.
+    await drain(5)
     return parse_sse(response.text)
 
 

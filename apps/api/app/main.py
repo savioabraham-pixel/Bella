@@ -26,8 +26,12 @@ from app.core.middleware import (
 from app.core.redis import close_redis, init_redis
 from app.db.session import dispose_engine, init_engine
 from app.modules.health.router import router as health_router
+from app.modules.threads.generation import drain
 
 logger = get_logger(__name__)
+
+# Cloud Run kills a container ten seconds after asking it to stop.
+_SHUTDOWN_GRACE_SECONDS = 8.0
 
 
 @asynccontextmanager
@@ -52,6 +56,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         yield
     finally:
         logger.info("shutdown")
+        await drain(_SHUTDOWN_GRACE_SECONDS)
         await close_redis()
         await dispose_engine()
 
@@ -137,7 +142,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Request-ID",
+            "Idempotency-Key",
+            "Last-Event-ID",
+        ],
         expose_headers=["X-Request-ID", "X-Trace-ID", "Server-Timing"],
         max_age=600,
     )

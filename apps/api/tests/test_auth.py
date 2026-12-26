@@ -12,6 +12,7 @@ rather than about transport.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import uuid
 from typing import Any
@@ -252,6 +253,19 @@ async def test_reusing_a_rotated_token_revokes_the_family(
     denied = await app_client.get(SESSIONS_URL, headers=bearer(second.json()["access_token"]))
     assert denied.status_code == 401
     assert denied.json()["error"]["code"] == "session_revoked"
+
+
+async def test_one_token_used_twice_at_once_is_only_honoured_once(
+    app_client: AsyncClient, clean_db: None, settings: Settings
+) -> None:
+    """Unlocked, both requests would read the token as unspent and both would win."""
+    original = refresh_cookie(await sign_in(app_client, "fb_race"), settings)
+
+    responses = await asyncio.gather(
+        *(app_client.post(REFRESH_URL, headers=cookie_header(settings, original)) for _ in range(4))
+    )
+
+    assert sorted(response.status_code for response in responses) == [200, 401, 401, 401]
 
 
 async def test_refresh_token_for_a_nonexistent_user_is_rejected(

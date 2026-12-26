@@ -2,7 +2,8 @@
 
 Generation runs in the API process, detached from the request that started it — which is
 what lets a reply outlive a dropped connection, and also what leaves a row on `streaming`
-with nothing to finish it when the process itself goes away mid-reply.
+with nothing to finish it when the process itself goes away mid-reply. A row stays on
+`pending` when the reader vanished between sending the turn and opening its stream.
 
 The turn is never lost: the user's message and the assistant row are both committed before
 the model is called. What the sweep does is move the abandoned row to `failed`, so the UI
@@ -24,7 +25,7 @@ logger = get_logger(__name__)
 
 
 async def fail_orphaned_generations(settings: Settings) -> int:
-    """Mark stale `streaming` rows as failed. Returns how many.
+    """Mark stale `pending` and `streaming` rows as failed. Returns how many.
 
     The grace period is what makes this safe to run on every boot with several replicas
     live: a reply still in progress elsewhere is younger than the grace period, so a

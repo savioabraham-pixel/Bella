@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 from app.core.deps import CurrentUser, ScopedSession, SettingsDep
 from app.core.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from app.core.redis import get_redis
+from app.db.session import session_for_user
 from app.modules.threads import generation, service, stream, summarise
 from app.modules.threads.schemas import (
     MessageAcceptedResponse,
@@ -196,15 +197,17 @@ async def regenerate_message(
 )
 async def summarise_thread(
     thread_id: uuid.UUID,
-    db: ScopedSession,
     principal: CurrentUser,
     settings: SettingsDep,
 ) -> SummaryResponse:
-    await service.get_thread(db, principal.user_id, thread_id)
+    # Not `ScopedSession`: it would hold a connection open for the whole model call.
+    async with session_for_user(principal.user_id) as db:
+        await service.get_thread(db, principal.user_id, thread_id)
     summarised = await summarise.maybe_summarise(
-        db, settings, user_id=principal.user_id, thread_id=thread_id, force=True
+        settings, user_id=principal.user_id, thread_id=thread_id, force=True
     )
-    thread = await service.get_thread_row(db, principal.user_id, thread_id)
+    async with session_for_user(principal.user_id) as db:
+        thread = await service.get_thread_row(db, principal.user_id, thread_id)
     return SummaryResponse(
         summary=thread.summary,
         summary_upto_seq=thread.summary_upto_seq,

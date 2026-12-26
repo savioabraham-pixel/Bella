@@ -156,6 +156,17 @@ async def test_gemini_sends_the_api_key_as_a_header() -> None:
     assert "key=" not in str(captured.get("host", ""))
 
 
+async def test_gemini_counts_thinking_as_output() -> None:
+    """It is billed as output, so a spending limit that missed it would limit nothing."""
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        usage = {"promptTokenCount": 10, "candidatesTokenCount": 5, "thoughtsTokenCount": 90}
+        return httpx.Response(200, content=sse({**text_chunk("ok"), "usageMetadata": usage}))
+
+    result = await collect(gemini_with(handler), make_request())
+    assert result.output_tokens == 95
+
+
 async def test_gemini_ignores_unparseable_chunks() -> None:
     """A malformed frame must not lose the whole reply."""
 

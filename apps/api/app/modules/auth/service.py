@@ -356,7 +356,11 @@ async def rotate_session(
 
     async with session_for_user(owner_id) as db:
         session = (
-            await db.execute(select(Session).where(Session.refresh_token_hash == digest))
+            # Locked, so that two uses of one token are seen in turn. Unlocked, both would
+            # find it unspent and both would be given a valid successor.
+            await db.execute(
+                select(Session).where(Session.refresh_token_hash == digest).with_for_update()
+            )
         ).scalar_one_or_none()
 
         if session is None:

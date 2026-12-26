@@ -179,7 +179,8 @@ which is the durable copy.
 assembled to a token budget rather than a turn count, and turns that no longer fit are
 compressed into `threads.summary` with `summary_upto_seq` as the watermark. Summarisation
 runs *after* a reply is delivered and triggers at 70% of budget, so the turn that crosses
-the line is not the turn that waits for the summary. Turns at or below the watermark are
+the line is not the turn that waits for the summary. The prompt also carries at most 40 turns,
+so a chat of short messages is compressed once 28 of them (70%) are waiting. Turns at or below the watermark are
 never also sent verbatim.
 
 `bella.summary` is a versioned prompt row like the persona, and `bella.system` moved to
@@ -189,7 +190,13 @@ edited, which is what versioned prompts are for.
 **Also done — orphaned generations are swept.** A reply interrupted by a process restart
 used to leave its row on `streaming` with nothing to finish it: a spinner that never
 resolved. A startup pass now moves rows older than the grace period to `failed` with a
-retryable error, through a SECURITY DEFINER function since the sweep crosses users.
+retryable error, through a SECURITY DEFINER function since the sweep crosses users. It covers
+`pending` rows too, which is how a turn is left when the reader disappears before opening the
+stream.
+
+**Also done — a daily token limit.** A reply is refused with `token_quota_exceeded` once the
+user's replies of the last 24 hours have used `user_quotas.tokens_limit_daily`. Replies still
+being written count at their largest possible size.
 
 **Next, in order.**
 
@@ -199,7 +206,7 @@ retryable error, through a SECURITY DEFINER function since the sweep crosses use
 3. **Tool calling.** `tool_call` / `tool_result` are in the event contract and not yet
    emitted; `tool_invocations` is modelled and unused.
 4. Rate limiting. `rate_limit_enabled` and the per-class limits in [05](05-api-contract.md)
-   are configured and unenforced.
+   are configured and unenforced. Until they are, only the daily token limit caps spending.
 
 **Known limitation.** Token counts are estimated from character classes, not tokenised. The
 estimate feeds budget decisions only — billing and usage come from the vendor's

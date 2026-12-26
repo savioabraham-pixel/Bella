@@ -91,7 +91,10 @@ async def get_scoped_session(principal: CurrentUser) -> AsyncGenerator[AsyncSess
         yield session
 
 
-ScopedSession = Annotated[AsyncSession, Depends(get_scoped_session)]
+# "function" scope commits before the response is sent. The default commits after it: the client
+# could be told a turn was saved that then failed to save, or ask for it before it existed, and
+# a streamed reply would hold its connection until the last byte.
+ScopedSession = Annotated[AsyncSession, Depends(get_scoped_session, scope="function")]
 
 
 def require_role(minimum: str) -> object:

@@ -131,10 +131,13 @@ class GeminiProvider:
             finish_reason = candidate.get("finishReason") or finish_reason
 
         usage = chunk.get("usageMetadata") or {}
+        # Thinking is billed as output but reported separately.
+        billed = [usage.get("candidatesTokenCount"), usage.get("thoughtsTokenCount")]
+        output_tokens = [count for count in billed if count is not None]
         return Delta(
             text=text,
             finish_reason=finish_reason.lower() if finish_reason else None,
             input_tokens=usage.get("promptTokenCount"),
-            output_tokens=usage.get("candidatesTokenCount"),
+            output_tokens=sum(output_tokens) if output_tokens else None,
             model=chunk.get("modelVersion"),
         )

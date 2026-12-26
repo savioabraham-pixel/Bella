@@ -33,6 +33,8 @@ def init_engine(settings: Settings) -> AsyncEngine:
     _engine = create_async_engine(
         settings.sqlalchemy_url,
         echo=settings.database_echo,
+        # Without this, every database error carries the message or profile being written.
+        hide_parameters=True,
         pool_size=settings.database_pool_size,
         max_overflow=settings.database_max_overflow,
         pool_timeout=settings.database_pool_timeout,

@@ -149,7 +149,7 @@ class Settings(BaseSettings):
     # Six words plus slack. A title is one line in a sidebar.
     llm_title_max_output_tokens: int = 32
 
-    # Generations left on `streaming` by a process that died. Swept at startup, and only
+    # Generations left unfinished by a process that died. Swept at startup, and only
     # once they are older than a generation could legitimately take — otherwise one replica
     # starting would fail another replica's in-flight reply.
     orphaned_generation_grace_seconds: int = 600
@@ -182,12 +182,13 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def _reject_development_auth_in_deployed_environments(self) -> Settings:
+    def _reject_development_settings_in_deployed_environments(self) -> Settings:
         """Fail at startup rather than authenticate anyone who asks.
 
         `local` and `test` are the only environments allowed to run without a real identity
-        provider or with the placeholder signing key. Anywhere else, either mistake would
-        mean forged sessions, so the process refuses to boot.
+        provider, with a placeholder signing key or with the mock model. Anywhere else, the
+        first two would mean forged sessions and the third a Bella that echoes people back
+        at themselves, so the process refuses to boot.
         """
         if self.environment in ("local", "test"):
             return self
@@ -195,15 +196,22 @@ class Settings(BaseSettings):
         problems: list[str] = []
         if self.auth_provider == "mock":
             problems.append("AUTH_PROVIDER=mock")
-        if self.jwt_secret.get_secret_value() == "dev-only-change-me":
+        secret = self.jwt_secret.get_secret_value()
+        # By prefix: `.env.example` and `compose.yaml` publish placeholders of their own.
+        if secret.startswith("dev-only"):
             problems.append("JWT_SECRET is the development placeholder")
+        elif len(secret) < 32:
+            problems.append("JWT_SECRET is shorter than 32 characters")
         if self.auth_provider == "firebase" and not self.firebase_project_id:
             problems.append("AUTH_PROVIDER=firebase requires FIREBASE_PROJECT_ID")
+        if "mock" in (self.llm_provider, self.llm_fallback_provider):
+            problems.append("LLM_PROVIDER or LLM_FALLBACK_PROVIDER is mock")
+        elif not (self.llm_api_key and self.llm_api_key.get_secret_value()):
+            problems.append("LLM_API_KEY is missing")
 
         if problems:
             raise ValueError(
-                f"Unsafe auth configuration for environment={self.environment}: "
-                + "; ".join(problems)
+                f"Unsafe configuration for environment={self.environment}: " + "; ".join(problems)
             )
         return self
 

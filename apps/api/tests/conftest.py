@@ -20,6 +20,7 @@ from app.core.config import Settings, get_settings
 from app.core.redis import close_redis, init_redis
 from app.db.session import dispose_engine, init_engine
 from app.main import create_app
+from app.modules.threads.generation import drain
 
 # Stand-in for the migration-seeded persona, used only when the real seed is missing. It
 # exercises the same render path — a variable and a conditional — without duplicating the
@@ -56,6 +57,7 @@ async def app_client(settings: Settings) -> AsyncGenerator[AsyncClient, None]:
         try:
             yield client
         finally:
+            await drain(5)
             await close_redis()
             await dispose_engine()
 

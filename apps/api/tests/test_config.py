@@ -64,17 +64,20 @@ def test_sqlalchemy_url_gets_the_asyncpg_driver() -> None:
     assert settings.sqlalchemy_url.startswith("postgresql+asyncpg://")
 
 
-# A deployed environment has to satisfy the auth validator, so these are the minimum
-# credentials any non-local Settings must carry.
-DEPLOYED_AUTH = {
+# A deployed environment has to satisfy the startup validator, so these are the minimum
+# settings any non-local one must carry.
+REAL_SECRET = "0123456789abcdef0123456789abcdef"
+DEPLOYED = {
     "AUTH_PROVIDER": "firebase",
     "FIREBASE_PROJECT_ID": "bella-prod",
-    "JWT_SECRET": "a-real-secret",
+    "JWT_SECRET": REAL_SECRET,
+    "LLM_PROVIDER": "gemini",
+    "LLM_API_KEY": "a-real-key",
 }
 
 
 def test_is_production_flag() -> None:
-    assert _settings(ENVIRONMENT="production", **DEPLOYED_AUTH).is_production is True
+    assert _settings(ENVIRONMENT="production", **DEPLOYED).is_production is True
     assert _settings(ENVIRONMENT="local").is_production is False
 
 
@@ -85,7 +88,7 @@ def test_mock_auth_is_refused_outside_local_and_test() -> None:
     could mint a session as anyone.
     """
     with pytest.raises(ValueError, match="AUTH_PROVIDER=mock"):
-        _settings(ENVIRONMENT="staging", JWT_SECRET="a-real-secret")
+        _settings(ENVIRONMENT="staging", JWT_SECRET=REAL_SECRET)
 
 
 def test_placeholder_jwt_secret_is_refused_outside_local_and_test() -> None:
@@ -97,12 +100,31 @@ def test_placeholder_jwt_secret_is_refused_outside_local_and_test() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("override", "problem"),
+    [
+        # The value `.env.example` and `compose.yaml` publish.
+        ({"JWT_SECRET": "dev-only-not-a-real-secret"}, "development placeholder"),
+        ({"JWT_SECRET": "dev-only-" + "x" * 40}, "development placeholder"),
+        ({"JWT_SECRET": "short"}, "shorter than 32"),
+        ({"LLM_PROVIDER": "mock"}, "is mock"),
+        ({"LLM_FALLBACK_PROVIDER": "mock"}, "is mock"),
+        ({"LLM_API_KEY": ""}, "LLM_API_KEY is missing"),
+    ],
+)
+def test_unsafe_settings_are_refused_outside_local_and_test(
+    override: dict[str, str], problem: str
+) -> None:
+    with pytest.raises(ValueError, match=problem):
+        _settings(ENVIRONMENT="staging", **{**DEPLOYED, **override})
+
+
 def test_firebase_provider_requires_a_project_id() -> None:
     with pytest.raises(ValueError, match="FIREBASE_PROJECT_ID"):
         _settings(
             ENVIRONMENT="production",
             AUTH_PROVIDER="firebase",
-            JWT_SECRET="a-real-secret",
+            JWT_SECRET=REAL_SECRET,
         )
 
 

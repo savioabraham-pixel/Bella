@@ -24,7 +24,6 @@ from jinja2.sandbox import SandboxedEnvironment
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.models.conversations import Message
@@ -147,18 +146,20 @@ async def build_system_prompt(
 
 async def load_history(
     db: AsyncSession,
-    settings: Settings,
     *,
     thread_id: uuid.UUID,
     user_id: uuid.UUID,
     upto_seq: int,
     after_seq: int = 0,
+    limit: int | None = None,
 ) -> list[Message]:
     """Complete, non-empty turns in `(after_seq, upto_seq]`, oldest first.
 
     `after_seq` is the summarisation watermark: turns at or below it are represented by
     `threads.summary` and must not also appear verbatim, or the model reads the same
     exchange twice and treats it as emphasis.
+
+    `limit` keeps only the newest. A caller that passes one is dropping whatever is older.
     """
     rows = (
         (
@@ -174,7 +175,7 @@ async def load_history(
                     Message.content != "",
                 )
                 .order_by(Message.seq.desc())
-                .limit(settings.llm_history_turns)
+                .limit(limit)
             )
         )
         .scalars()
@@ -215,28 +216,3 @@ def fit_to_budget(system: str, turns: list[Turn], budget_tokens: int) -> list[Tu
         logger.info("history_trimmed", kept=len(kept), dropped=len(turns) - len(kept))
 
     return list(reversed(kept))
-
-
-async def build_turns(
-    db: AsyncSession,
-    settings: Settings,
-    *,
-    thread_id: uuid.UUID,
-    user_id: uuid.UUID,
-    upto_seq: int,
-    after_seq: int = 0,
-) -> list[Turn]:
-    """The verbatim window, oldest first, unbudgeted.
-
-    Kept for callers that do not assemble a system prompt of their own — the summariser is
-    the one that matters.
-    """
-    messages = await load_history(
-        db,
-        settings,
-        thread_id=thread_id,
-        user_id=user_id,
-        upto_seq=upto_seq,
-        after_seq=after_seq,
-    )
-    return to_turns(messages)
