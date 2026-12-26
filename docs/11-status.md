@@ -58,7 +58,8 @@ cheaper shape of work than the roadmap's week estimates assume.
 
 ## What remains to be replicated
 
-`main:index.html` is 5,540 lines and roughly 190 functions. By destination:
+In August 2026 `main:index.html` was 5,540 lines and roughly 190 functions. It has grown since;
+[12](12-old-app-changes.md) lists what was added. The August version, by destination:
 
 | Domain | ~fns | Representative | Lands in |
 |---|---|---|---|

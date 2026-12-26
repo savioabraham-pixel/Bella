@@ -21,6 +21,7 @@ Written on branch `beta`. Nothing here changes `index.html` or `main`.
 | 09 | [Migration roadmap](09-migration-roadmap.md) | Phased plan, sequencing, exit criteria per phase |
 | 10 | [Decision log (ADRs)](10-decision-log.md) | The 14 decisions that define the architecture, each with rationale |
 | 11 | [Status & gap analysis](11-status.md) | Where the rewrite actually is, what remains of `index.html`, what to do next |
+| 12 | [What the old app gained](12-old-app-changes.md) | Features added on `main` since August 2026, and which ones the new app needs |
 
 ## The 60-second version
 
