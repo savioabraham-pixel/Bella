@@ -77,6 +77,10 @@ jobs:
         working-directory: apps/web
         run: pnpm typecheck
 
+      - name: Unit tests
+        working-directory: apps/web
+        run: pnpm test
+
   # ── tests ───────────────────────────────────────────────────────────────────
   api-tests:
     name: API · tests
@@ -143,11 +147,13 @@ jobs:
 
       - uses: astral-sh/setup-uv@v9.0.0
 
+      # Audits the exported lockfile, not the environment: `--strict` fails on any package it
+      # cannot look up, and our own is not on PyPI.
       - name: Python dependency audit
         working-directory: apps/api
         run: |
-          uv sync --frozen
-          uv run --with pip-audit pip-audit --strict || true
+          uv export --quiet --frozen --no-emit-project --output-file /tmp/requirements.txt
+          uvx pip-audit --strict --disable-pip --requirement /tmp/requirements.txt
 
       # The production targets are what deploy; the dev images bundle the test
       # toolchain (esbuild, vitest) and would keep this job permanently red on
