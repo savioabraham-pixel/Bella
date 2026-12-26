@@ -207,7 +207,7 @@ jobs:
           docker run -d --name api-smoke \
             -e DATABASE_URL=postgresql://u:p@127.0.0.1:5432/x \
             -e REDIS_URL=redis://127.0.0.1:6379/0 \
-            -e JWT_SECRET=ci-smoke-secret-0123456789abcdef0123456789 \
+            -e JWT_SECRET=ci-smoke-ci-smoke-ci-smoke-ci-smoke \
             -e AUTH_PROVIDER=firebase \
             -e FIREBASE_PROJECT_ID=ci-smoke \
             -e LLM_PROVIDER=gemini \

@@ -66,7 +66,8 @@ def test_sqlalchemy_url_gets_the_asyncpg_driver() -> None:
 
 # A deployed environment has to satisfy the startup validator, so these are the minimum
 # settings any non-local one must carry.
-REAL_SECRET = "0123456789abcdef0123456789abcdef"
+# Long enough to be accepted, and too plain for the CI secret scan to take for a real one.
+REAL_SECRET = "x" * 32
 DEPLOYED = {
     "AUTH_PROVIDER": "firebase",
     "FIREBASE_PROJECT_ID": "bella-prod",

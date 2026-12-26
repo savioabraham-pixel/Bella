@@ -1,0 +1,3 @@
+# Invented values from tests and CI, already in the history the secret scan reads.
+8fa9d129acf3da88fd2a80324dc6f98e1ccf2375:.github/workflows/ci.yml:generic-api-key:210
+427d5a9dd2c112f60f4b83569cfea99385256b91:apps/api/tests/test_config.py:generic-api-key:69
