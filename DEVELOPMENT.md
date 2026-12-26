@@ -1,10 +1,12 @@
 # Development
 
 Everything runs in Docker. You do **not** need Python, Node, pnpm or uv on your machine —
-only Docker with Compose v2.
+only Git, `make`, and Docker with Compose v2. [README.md](README.md) covers macOS, Windows and
+the first sign-in.
 
 ```bash
-git clone <repo> && cd Bella
+git clone -b beta https://github.com/savioabraham-pixel/Bella.git
+cd Bella
 make bootstrap
 ```
 
@@ -36,9 +38,8 @@ infra/
     worker/     Worker image     (adds poppler/tesseract; no HTTP surface)
     web/        Web image        (deps → dev → builder → prod, standalone output)
     postgres/   pgvector + roles, privileges and the test database
-  terraform/    (Phase 1 of the roadmap — not yet populated)
 packages/
-  api-client/   generated from the OpenAPI schema; never hand-edited
+  api-client/   openapi.json, written by `make openapi`; never hand-edited
 docs/           architecture, data model, API contract, roadmap
 ```
 
@@ -47,15 +48,61 @@ docs/           architecture, data model, API contract, roadmap
 | Service | Image | Purpose |
 |---|---|---|
 | `postgres` | `bella-postgres:dev` | Postgres 17 + pgvector, roles, test database |
-| `redis` | `redis:7.4-alpine` | Cache, rate limits, idempotency, SSE replay |
+| `redis` | `redis:7.4-alpine` | Replies in progress (replay, locks, Stop), signed-out sessions, the worker's queue |
 | `api` | `bella-api:dev` | FastAPI, hot reload |
-| `worker` | `bella-worker:dev` | ARQ background jobs |
+| `worker` | `bella-worker:dev` | ARQ background jobs; only a health probe so far |
 | `web` | `bella-web:dev` | Next.js dev server |
 | `mailpit` | `axllent/mailpit` | Catches all outbound mail |
 | `migrate` | `bella-api:dev` | One-shot Alembic runner (`tools` profile) |
 
 Each image is built from its own Dockerfile and can be built independently — the worker
 deliberately does **not** derive `FROM bella-api`, so the two build in parallel in CI.
+
+---
+
+## Use the real model
+
+By default a test model inside the API repeats your message back. To talk to Gemini, put your key
+in `.env`:
+
+```bash
+LLM_API_KEY=your-key
+```
+
+Then create `compose.override.yaml` next to `compose.yaml`. Git ignores both files.
+
+```yaml
+services:
+  api:
+    environment:
+      LLM_PROVIDER: gemini
+      LLM_API_KEY: ${LLM_API_KEY}
+```
+
+Run `make up` to apply it. From then on Google receives your messages and the profile details in
+the prompt, and bills your key. Delete `compose.override.yaml` and run `make up` to go back.
+
+---
+
+## After pulling changes
+
+```bash
+make build
+make up
+make migrate
+```
+
+If `apps/api/uv.lock` or `apps/web/pnpm-lock.yaml` changed, remove the package volumes first.
+Otherwise the old packages in them hide the new ones in the image. Your data is in other volumes and
+stays:
+
+```bash
+make down
+docker volume rm bella_api-venv bella_worker-venv bella_web-node-modules bella_web-next-cache
+make build
+make up
+make migrate
+```
 
 ---
 
@@ -113,12 +160,14 @@ Rules:
 ```bash
 make test          # api + web
 make test-api      # migrates bella_test, then runs pytest as bella_app
-make test-web
-make test-e2e
+make test-web      # needs `make up` first
 ```
 
 `test-api` connects as the **runtime** role on purpose. Running the suite as the owner
-would make every isolation assertion pass vacuously.
+would make every isolation assertion pass vacuously. The tests empty the database they are given,
+so they stop at once if its name does not end in `_test`.
+
+`make test-e2e` exists, but there are no browser tests behind it yet.
 
 Markers: `integration` (needs Postgres and Redis), `security` (cross-tenant isolation).
 
@@ -127,12 +176,15 @@ Markers: `integration` (needs Postgres and Redis), `security` (cross-tenant isol
 ## Quality gates
 
 ```bash
-make lint        # ruff check + ruff format --check + eslint + prettier
+make lint        # ruff check + ruff format --check + eslint
 make typecheck   # mypy --strict + tsc --noEmit
-make check       # everything CI runs
+make check       # lint + typecheck + test
+docker compose exec web pnpm format:check   # prettier, which `make check` leaves out
 ```
 
-Both are clean as of the last commit and CI blocks on them.
+They need the stack running (`make up`), and CI blocks on all of them. CI also scans for secrets and
+for packages with known security problems, builds the production images and starts the API one. A
+newly published security problem can turn it red without a change to the code.
 
 Two deliberate configuration choices, recorded so they are not "fixed" later:
 
@@ -155,6 +207,8 @@ empty data directory:
 ```bash
 docker compose down -v && docker compose build postgres && make bootstrap
 ```
+
+`down -v` deletes all your local data.
 
 **`ALTER TABLE … DISABLE ROW LEVEL SECURITY` does not clear the `FORCE` flag.** A database
 on which `FORCE` was ever set keeps it, and re-enabling RLS then locks the *owner* out of
@@ -180,34 +234,40 @@ comma-separated value works in compose files; a JSON array is still accepted.
 1. Model changes in `app/db/models/<domain>.py`; add the table to `RLS_TABLES` in
    `app/db/models/__init__.py` if it holds user data.
 2. `make migrate-auto M="…"`, then read the generated migration.
-3. Add an RLS policy for any new user-owned table — the
-   `test_every_user_owned_table_has_rls_enabled` test fails until you do.
+3. Add an RLS policy for any new user-owned table. The
+   `test_every_user_owned_table_has_rls_enabled` test fails until you do, but it only checks
+   the tables in `RLS_TABLES`: one you forgot in step 1 goes unnoticed.
 4. Router in `app/modules/<domain>/router.py`, Pydantic schemas in the same module.
 5. Mount it in `app/api/v1/router.py`.
 6. Tests, including an isolation test if the resource is user-owned.
-7. `make openapi` to refresh the schema the TypeScript client is generated from.
+7. `make openapi` to refresh the published schema. The browser client in
+   `apps/web/lib/client.ts` is written by hand, so update it too.
 
 ---
 
 ## Current state
 
-Phase 1 of [docs/09-migration-roadmap.md](docs/09-migration-roadmap.md) is complete:
-containerised stack, configuration, structured logging with PII redaction, error envelope,
-request IDs, health and readiness probes, the full data model with RLS, and CI.
+Sessions, profiles, relationships, conversations with streamed replies, and search are built. The
+web app covers registration, chat and search; preferences and relationships are API-only so far.
+Memory, files, voice and tools have database tables but no endpoints. `app/api/v1/router.py`
+shows what is mounted and what comes in which phase.
 
-The API surface itself is Phase 2 onward — `app/api/v1/router.py` lists what lands when.
+Nothing is deployed yet. There is no Terraform or staging, and the browser has only the test sign-in.
+[docs/11-status.md](docs/11-status.md) compares the work with the roadmap, as of August 2026.
 
 ## The previous application
 
 `main` still holds the original single-file build, and it remains the specification for
 what Bella actually *does* — the persona, the conversation flow, the identity and memory
-rules. Read it there rather than keeping a copy on this branch:
+rules. Read the current version from there:
 
 ```bash
-git show main:index.html > /tmp/bella-legacy.html
+git show origin/main:index.html > /tmp/bella-legacy.html
 ```
 
-It is not vendored here because it is byte-identical to `main` and contains hardcoded
-personal data for nineteen real people, including health and bereavement details. One
-public copy is one too many; a second serves no purpose. What it gets wrong is catalogued
-in [docs/01-current-state.md](docs/01-current-state.md).
+The `index.html` on this branch is an older snapshot from August 2026. It stays because
+[docs/01-current-state.md](docs/01-current-state.md), which lists what the old app gets wrong, and
+[docs/11-status.md](docs/11-status.md) refer to its line numbers.
+
+Both copies contain personal details of real people. Take behaviour from them, never data, and use
+invented people in code, tests and docs.

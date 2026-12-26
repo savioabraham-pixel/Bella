@@ -1,95 +1,97 @@
 # Bella
 
-A personal AI companion for a small circle of family and friends — professional executive assistance wrapped in a warm, familiar personality.
+Bella is a personal AI companion for a small circle of family and friends. She knows what to call you and keeps your conversations.
 
-**Live:** https://savioabraham-pixel.github.io/Bella/
+This repository holds two versions of her:
 
----
+| Branch | What it is | State |
+|---|---|---|
+| `main` | The original app, a single `index.html` | Live at https://savioabraham-pixel.github.io/Bella/ |
+| `beta` | The rewrite: a web app, an API and a database | In development, runs on your own computer |
 
-## What it is
+This page describes the rewrite. The original has [a section at the end](#the-original-app).
 
-Bella is a voice-and-chat assistant that recognises who is talking to her, remembers past conversations, reads documents you hand her, and speaks her answers back. She is built as a **single self-contained `index.html`** — no build step, no bundler, no framework. Open the file and it runs.
+## Run it on your computer
 
-Installable as a PWA (standalone display, custom icons, theme colour), so it behaves like a native app on phone and desktop.
+You need Git, `make`, and Docker with Compose v2. Docker brings everything else, including Python, Node and the database.
 
-## Architecture
-
-```
-index.html  ─┬─ UI + all application logic (vanilla JS)
-             ├─ Firebase Auth ......... Google sign-in + phone/OTP
-             ├─ Cloud Run backend ..... chat, memory, speech, email, GIFs
-             ├─ Google Sheets API ..... optional persistent store
-             └─ CDN libraries ......... document parsing
-```
-
-Everything client-side lives in one file. Model access, secrets, and persistence sit behind a private Cloud Run service, so no model credentials ship to the browser.
-
-### Backend endpoints
-
-| Endpoint | Purpose |
+| System | Install |
 |---|---|
-| `/chat` | Conversation turns, with an optional web-search flag |
-| `/memory-read` · `/memory-write` | Per-user long-term memory, pronunciation fixes, follow-ups |
-| `/speak` | Text-to-speech |
-| `/send-email` | Outbound email |
-| `/sheets-write` | Append to the Google Sheets store |
-| `/gif-search` | GIF lookup |
+| Linux | Docker Engine with the Compose plugin, Git and `make` |
+| macOS | Docker Desktop, and Apple's command line tools (`xcode-select --install`) for Git and `make` |
+| Windows | Docker Desktop and WSL2, with Git and `make` inside WSL2. Run every command there. |
 
-## Features
-
-**Who you are**
-- Firebase Authentication — Google sign-in, and phone number with OTP via reCAPTCHA
-- Named profiles, each with its own background and conversational context
-- A returning-user path that skips registration, and a "not you?" switch
-
-**Memory**
-- Long-term memory per user, persisted server-side and injected into the system prompt
-- Pronunciation corrections that stick — correct her once and she keeps it
-- Capped at 100 memories and 50 threads per user, with a progress indicator
-- Conversation threads with search, rename, and delete
-
-**Voice**
-- Speech recognition for input (Web Speech API)
-- Spoken replies through the `/speak` endpoint
-- A continuous hands-free mode alongside push-to-talk
-
-**Documents**
-Attach up to 10 files at once and Bella reads them in the browser:
-
-| Format | Library |
-|---|---|
-| PDF | `pdf.js` |
-| Word (`.docx`) | `mammoth.js` |
-| Excel (`.xlsx`) | `SheetJS` |
-| PowerPoint (`.pptx`) | `JSZip` + XML extraction |
-
-**Other**
-- Light and dark themes driven entirely by CSS variables — retheme by editing `:root`
-- Live currency conversion, reverse geocoding for location context, GIF search
-- Contextual follow-up suggestion chips generated from the last reply
-- Responsive down to mobile, with iOS safe-area handling
-
-## Running locally
-
-No install, no dependencies:
+The setup has been tested on Linux only.
 
 ```bash
-git clone https://github.com/savioabraham-pixel/Bella.git
+git clone -b beta https://github.com/savioabraham-pixel/Bella.git
 cd Bella
-python3 -m http.server 8000
+make bootstrap
+docker compose ps
 ```
 
-Then open `http://localhost:8000`. A server is needed rather than opening the file directly — Firebase Auth and the service worker both require an `http(s)` origin.
+Keep the `-b beta`. Without it you get `main`, where these commands don't exist.
 
-Sign-in requires your local origin to be listed as an authorised domain in the Firebase console.
+`docker compose ps` should list six services, all `healthy` after a minute or so. If one can't start because a port is in use, free it: Bella uses 1025, 3000, 5432, 6379, 8000 and 8025.
 
-## Deploying
+### Sign in
 
-`main` deploys automatically to GitHub Pages from the repository root. Push to `main` and the live site follows within about a minute.
+Open http://localhost:3000.
 
-## Notes for editors
+1. Tap through the greeting and choose **Continue with Google**. This makes a test account on your machine and doesn't contact Google.
+2. Fill in the form. Invented details are fine, but the phone number needs the right number of digits.
+3. Enter the code `123456`.
 
-- `index.html` is ~5,500 lines. The CSS block at the top is organised by screen (splash, setup, chat, input, mobile overrides); application logic follows in `<script>` blocks.
-- Theme colours are centralised in the `:root` and `body.dark` variable blocks — change them there rather than hunting hex codes.
-- Conversation history sent to the model is **not** truncated, while only the last 20 messages per thread are written to `localStorage`. A long conversation therefore loses most of its context on page reload.
-- Client state lives under `b_*` keys in `localStorage` (threads, theme, registration, preferences).
+Bella will repeat your messages back to you. The replies come from a built-in test model, so you need no API key and nothing is billed. To get real answers, [connect Gemini](DEVELOPMENT.md#use-the-real-model).
+
+### Everyday commands
+
+| Command | What it does |
+|---|---|
+| `make up` | Start Bella |
+| `make down` | Stop her and keep your data |
+| `make logs` | Follow the logs |
+| `make check` | Run the linters, type checks and tests |
+| `make nuke` | Stop everything and delete all local data (asks first) |
+| `make help` | List every command |
+
+## What works
+
+You can hold several conversations, and rename, delete, search or summarise them. Replies appear word by word. You can stop one or try the newest again, and a dropped connection picks up where it left off. Bella names each conversation herself and condenses the older part of a long one. Each person has a daily limit on model use.
+
+The API can also store preferences and the people in your life, but there is no screen for them yet.
+
+Still to come:
+
+- real sign-in with Google or a phone number
+- long-term memory
+- reading documents
+- voice
+- the converter and other tools
+
+## How it fits together
+
+```
+Browser → web (Next.js) → api (FastAPI) ─┬─ Postgres   people, conversations, messages
+                                         ├─ Redis      replies while they are being written
+                                         └─ Gemini, or the built-in test model
+```
+
+The browser never holds the model's API key. Postgres itself checks whose row is being read, so if the API's code forgets a check, the query returns nothing instead of somebody else's conversation.
+
+## Putting it on a server
+
+Don't do this yet. The web app has only the test sign-in, and the API refuses to start with it in production. The included database uses development passwords, and nothing sets up HTTPS or backups. The plan for hosting is in [docs/07-infra-devops.md](docs/07-infra-devops.md).
+
+## Documentation
+
+| Document | Read it for |
+|---|---|
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Working on the code: tests, migrations, updating, known traps |
+| [docs/README.md](docs/README.md) | The design: architecture, data model, API, security, roadmap |
+| [docs/10-decision-log.md](docs/10-decision-log.md) | Why each technology was chosen |
+| [docs/11-status.md](docs/11-status.md) | Progress against the roadmap, as of August 2026 |
+
+## The original app
+
+`main` is what people use today. It is one HTML file without a build step, and GitHub Pages publishes every push to `main` within about a minute. [The README on `main`](https://github.com/savioabraham-pixel/Bella/blob/main/README.md) describes its features and backend.
