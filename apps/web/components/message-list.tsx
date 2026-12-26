@@ -67,21 +67,27 @@ export function MessageList({
 
   return (
     <div id="msgs">
-      {messages.map((message) => {
+      {messages.map((message, index) => {
+        const isLast = index === messages.length - 1;
+        const isBlank = !message.content.trim();
         // A superseded attempt stays in the transcript but is not what the reader is
-        // looking at; showing an empty one as a live reply would be misleading.
+        // looking at. The last one is: stopped before its first word, it can be retried.
         if (
           message.role === "assistant" &&
           message.status === "cancelled" &&
-          !message.content
+          isBlank &&
+          !isLast
         ) {
           return null;
         }
 
         const isUser = message.role === "user";
         const isStreaming = message.id === streamingId;
-        const thinking = !isUser && !message.content && message.status !== "failed";
+        const thinking =
+          !isUser && isBlank && ["pending", "streaming"].includes(message.status);
+        // The server refuses any other: a new attempt goes at the end of the chat.
         const canRetry =
+          isLast &&
           !isUser &&
           !isStreaming &&
           ["complete", "failed", "cancelled"].includes(message.status);
@@ -104,12 +110,16 @@ export function MessageList({
                 </div>
               ) : (
                 <div className="mbub">
-                  {message.status === "failed" && !message.content ? (
+                  {isUser ? (
+                    <span style={{ whiteSpace: "pre-wrap" }}>{message.content}</span>
+                  ) : isBlank && message.status === "cancelled" ? (
+                    <span style={{ color: "var(--tsoft)" }}>
+                      You stopped this reply before it began.
+                    </span>
+                  ) : isBlank ? (
                     <span style={{ color: "var(--danger)" }}>
                       That reply did not finish. Your message is saved — try again.
                     </span>
-                  ) : isUser ? (
-                    <span style={{ whiteSpace: "pre-wrap" }}>{message.content}</span>
                   ) : (
                     <Markdown>{message.content}</Markdown>
                   )}

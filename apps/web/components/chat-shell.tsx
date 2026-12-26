@@ -290,8 +290,8 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   );
 
   const send = useCallback(
-    async (content: string) => {
-      if (!session) return;
+    async (content: string): Promise<boolean> => {
+      if (!session) return false;
       setError(null);
       const view = ++viewRef.current;
 
@@ -306,7 +306,12 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
         const accepted = await api.send(session.token, active, content);
         // Another chat is open by now. This one shows the turn when it is next opened.
-        if (viewRef.current !== view) return;
+        if (viewRef.current !== view) return true;
+        // An earlier attempt did arrive, so the turn may be on screen and answered already.
+        if (accepted.idempotent_replay) {
+          await openThread(active);
+          return true;
+        }
         const now = new Date().toISOString();
 
         // Both rows already exist on the server. This mirrors them locally so the screen
@@ -343,11 +348,13 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
           accepted.stream_url,
           active,
         );
+        return true;
       } catch (caught) {
         handle(caught);
+        return false;
       }
     },
-    [session, threadId, consume, handle],
+    [session, threadId, consume, openThread, handle],
   );
 
   const stop = useCallback(async () => {
@@ -369,9 +376,13 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     }
   }, [session, threadId, streaming, handle]);
 
+  // The button stays on screen until the server has answered, so it can be clicked twice.
+  const retryingRef = useRef(false);
   const regenerate = useCallback(
     async (messageId: string) => {
-      if (!session || !threadId) return;
+      if (!session || !threadId || retryingRef.current) return;
+      retryingRef.current = true;
+      setError(null);
       try {
         const accepted = await api.regenerate(session.token, threadId, messageId);
         if (!(await reloadMessages(threadId))) return;
@@ -383,6 +394,8 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         );
       } catch (caught) {
         handle(caught);
+      } finally {
+        retryingRef.current = false;
       }
     },
     [session, threadId, consume, reloadMessages, handle],

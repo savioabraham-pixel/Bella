@@ -20,7 +20,8 @@ export function Composer({
   dark,
   onToggleTheme,
 }: {
-  onSend: (content: string) => void;
+  /** Resolves to false when the message did not reach the server. */
+  onSend: (content: string) => Promise<boolean>;
   onStop: () => void;
   streaming: boolean;
   dark: boolean;
@@ -36,11 +37,14 @@ export function Composer({
     element.style.height = `${Math.min(element.scrollHeight, 200)}px`;
   }
 
-  function submit() {
+  async function submit() {
     const trimmed = value.trim();
     if (!trimmed || streaming) return;
-    onSend(trimmed);
     setValue("");
+    requestAnimationFrame(grow);
+    if (await onSend(trimmed)) return;
+    // Put back in front of anything typed since, so neither is lost.
+    setValue((typed) => (typed ? `${trimmed}\n${typed}` : trimmed));
     requestAnimationFrame(grow);
   }
 
@@ -65,7 +69,7 @@ export function Composer({
               // Enter sends, Shift+Enter is a newline — as it was.
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
-                submit();
+                void submit();
               }
             }}
           />

@@ -266,9 +266,13 @@ function developmentIdToken(uid: string, name: string, phone?: string): string {
       exp: now + 3600,
       firebase: { sign_in_provider: "google.com" },
     }),
-    "signature-not-checked-in-mock-mode",
+    // Not checked in mock mode, but the API still refuses one that is not valid base64url.
+    encode({ signature: "none" }),
   ].join(".");
 }
+
+/** The latest message sent, until the server has accepted it. */
+let unanswered: { key: string; id: string } | null = null;
 
 export const api = {
   signIn(uid: string, name: string, phone?: string): Promise<SessionResponse> {
@@ -334,16 +338,18 @@ export const api = {
     return requestAll(`/threads/${threadId}/messages`, token);
   },
 
-  send(token: string, threadId: string, content: string): Promise<Accepted> {
-    return request(`/threads/${threadId}/messages`, token, {
+  async send(token: string, threadId: string, content: string): Promise<Accepted> {
+    // The same words to the same chat, with no answer to the first attempt, are a retry.
+    // They carry the same id, so if the first one did arrive the server returns that turn
+    // rather than billing for two.
+    const key = `${threadId} ${content}`;
+    if (unanswered?.key !== key) unanswered = { key, id: crypto.randomUUID() };
+    const accepted = await request<Accepted>(`/threads/${threadId}/messages`, token, {
       method: "POST",
-      body: JSON.stringify({
-        content,
-        // Survives a double-tap on Send: the server returns the same turn rather than
-        // billing for two.
-        client_message_id: crypto.randomUUID(),
-      }),
+      body: JSON.stringify({ content, client_message_id: unanswered.id }),
     });
+    unanswered = null;
+    return accepted;
   },
 
   cancel(token: string, threadId: string, messageId: string): Promise<Message> {

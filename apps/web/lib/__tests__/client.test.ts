@@ -116,6 +116,51 @@ describe("an expired access token", () => {
   });
 });
 
+it("signs in with a development token the API can decode", async () => {
+  fetchMock.mockResolvedValue(json({}));
+
+  await api.signIn("dev-ann", "Ann");
+
+  const { id_token } = JSON.parse(fetchMock.mock.lastCall?.[1].body as string);
+  const parts = (id_token as string).split(".");
+  expect(parts).toHaveLength(3);
+  for (const part of parts) {
+    expect(Buffer.from(part, "base64url").toString("base64url")).toBe(part);
+  }
+});
+
+describe("sending a message", () => {
+  const token = tokenFor("ann", 1);
+  const sentIds = () =>
+    fetchMock.mock.calls.map(
+      ([, init]) => JSON.parse(init.body as string).client_message_id as string,
+    );
+
+  it("keeps its id when it is sent again after a failure, and only then", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("network"));
+    fetchMock.mockImplementation(async () => json({}, 202));
+
+    await expect(api.send(token, "t1", "yes")).rejects.toThrow();
+    await api.send(token, "t1", "yes");
+    await api.send(token, "t1", "yes");
+
+    const [failed, retried, saidAgain] = sentIds();
+    expect(retried).toBe(failed);
+    expect(saidAgain).not.toBe(retried);
+  });
+
+  it("does not carry the id of a failed message into another chat", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("network"));
+    fetchMock.mockImplementation(async () => json({}, 202));
+
+    await expect(api.send(token, "t1", "yes")).rejects.toThrow();
+    await api.send(token, "t2", "yes");
+
+    const [first, second] = sentIds();
+    expect(second).not.toBe(first);
+  });
+});
+
 describe("signing out", () => {
   it("ends the session on the server even when the access token has expired", async () => {
     const old = tokenFor("ann", 1);
