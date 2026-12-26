@@ -84,12 +84,13 @@ const primaryButton: React.CSSProperties = {
   marginTop: 14,
 };
 
+export const DEV_UID_KEY = "bella.dev-uid";
+
 function devUid(): string {
-  const key = "bella.dev-uid";
-  let uid = localStorage.getItem(key);
+  let uid = localStorage.getItem(DEV_UID_KEY);
   if (!uid) {
     uid = `local_${crypto.randomUUID().slice(0, 8)}`;
-    localStorage.setItem(key, uid);
+    localStorage.setItem(DEV_UID_KEY, uid);
   }
   return uid;
 }

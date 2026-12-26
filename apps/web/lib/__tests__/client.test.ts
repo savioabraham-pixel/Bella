@@ -1,0 +1,186 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { SESSION_KEY, api, streamReply } from "@/lib/client";
+
+const tokenFor = (person: string, issue: number) =>
+  `x.${btoa(JSON.stringify({ sub: person, issue }))}.x`;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+
+const expired = () => json({ error: { code: "token_expired", message: "Expired" } }, 401);
+
+let storage: Map<string, string>;
+const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+
+const signInAs = (person: string, token: string) =>
+  storage.set(SESSION_KEY, JSON.stringify({ token, user: { id: person } }));
+
+const bearerOf = (init: RequestInit) =>
+  (init.headers as Record<string, string>).Authorization?.replace("Bearer ", "");
+
+const refreshCalls = () =>
+  fetchMock.mock.calls.filter(([url]) => url.endsWith("/auth/refresh")).length;
+
+beforeEach(() => {
+  storage = new Map();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
+  // The real lock runs its callbacks one after another, which is what matters here.
+  let queue: Promise<unknown> = Promise.resolve();
+  vi.stubGlobal("navigator", {
+    locks: {
+      request: (_name: string, callback: () => Promise<unknown>) =>
+        (queue = queue.then(callback, callback)),
+    },
+  });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  fetchMock.mockReset();
+});
+
+describe("lists", () => {
+  it("reads every page, so a long chat keeps its newest messages", async () => {
+    fetchMock.mockImplementation(async (url) =>
+      url.includes("cursor=a%2Fb")
+        ? json({ items: [{ seq: 101 }], next_cursor: null })
+        : json({ items: [{ seq: 1 }], next_cursor: "a/b" }),
+    );
+
+    const { items } = await api.listMessages(tokenFor("ann", 1), "t1");
+
+    expect(items.map((message) => message.seq)).toEqual([1, 101]);
+  });
+});
+
+describe("an expired access token", () => {
+  const old = tokenFor("ann", 1);
+  const fresh = tokenFor("ann", 2);
+
+  const serve = (refreshed: () => Response) =>
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.endsWith("/auth/refresh")) return refreshed();
+      return bearerOf(init) === fresh
+        ? json({ items: [], next_cursor: null })
+        : expired();
+    });
+
+  it("is renewed once, however many requests find it expired", async () => {
+    signInAs("ann", old);
+    serve(() => json({ access_token: fresh, user: { id: "ann" } }));
+
+    await Promise.all([api.listThreads(old), api.search(old, "x"), api.listThreads(old)]);
+
+    expect(refreshCalls()).toBe(1);
+    expect(storage.get(SESSION_KEY)).toContain(fresh);
+  });
+
+  it("ends the session when it cannot be renewed", async () => {
+    signInAs("ann", old);
+    serve(expired);
+
+    await expect(api.listThreads(old)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("does not end the session when the server is only briefly down", async () => {
+    signInAs("ann", old);
+    serve(() => json({}, 503));
+
+    await expect(api.listThreads(old)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("does not bring back a session that was signed out meanwhile", async () => {
+    signInAs("ann", old);
+    serve(() => {
+      storage.delete(SESSION_KEY);
+      return json({ access_token: fresh, user: { id: "ann" } });
+    });
+
+    await expect(api.listThreads(old)).rejects.toMatchObject({ status: 401 });
+    expect(storage.has(SESSION_KEY)).toBe(false);
+  });
+
+  it("never acts as the person who signed in next", async () => {
+    signInAs("ben", tokenFor("ben", 1));
+    serve(() => json({ access_token: tokenFor("ben", 2), user: { id: "ben" } }));
+
+    await expect(api.listThreads(old)).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock.mock.calls.map(([, init]) => bearerOf(init))).toEqual([old]);
+  });
+});
+
+describe("signing out", () => {
+  it("ends the session on the server even when the access token has expired", async () => {
+    const old = tokenFor("ann", 1);
+    const fresh = tokenFor("ann", 2);
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.endsWith("/auth/refresh")) return json({ access_token: fresh });
+      return bearerOf(init) === fresh ? json({ revoked: 1 }) : expired();
+    });
+
+    await api.logout(old);
+
+    expect(fetchMock.mock.lastCall?.[0]).toMatch(/\/auth\/logout$/);
+  });
+});
+
+describe("streamReply", () => {
+  const token = tokenFor("ann", 1);
+  const events = (...frames: string[]) => new Response(frames.join(""));
+
+  const read = () =>
+    new Promise<{ text: string; end: string }>((resolve) => {
+      let text = "";
+      streamReply(token, "/v1/threads/t/stream?message_id=m", {
+        onDelta: (delta) => (text += delta),
+        onDone: () => resolve({ text, end: "done" }),
+        onError: (message) => resolve({ text, end: message }),
+      });
+    });
+
+  it("resumes a dropped connection from the last event it saw", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(events('id: 7-0\nevent: delta\ndata: {"text":"one "}\n\n'))
+      .mockRejectedValueOnce(new TypeError("network"))
+      .mockResolvedValueOnce(
+        events(
+          'id: 8-0\nevent: delta\ndata: {"text":"two"}\n\n',
+          "id: 9-0\nevent: done\ndata: {}\n\n",
+        ),
+      );
+
+    const reply = read();
+    await vi.runAllTimersAsync();
+
+    expect(await reply).toEqual({ text: "one two", end: "done" });
+    expect(fetchMock.mock.lastCall?.[1].headers).toMatchObject({
+      "Last-Event-ID": "7-0",
+    });
+  });
+
+  it("gives up after a while and says so", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValue(new TypeError("network"));
+
+    const reply = read();
+    await vi.runAllTimersAsync();
+
+    expect((await reply).end).toMatch(/Connection lost/);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it("does not repeat a request the server refused", async () => {
+    fetchMock.mockResolvedValue(json({}, 404));
+
+    expect((await read()).end).toBe("Stream failed (404)");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

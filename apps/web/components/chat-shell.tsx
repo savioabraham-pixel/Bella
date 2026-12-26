@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   ApiError,
+  SESSION_KEY,
   api,
+  readSession,
   streamReply,
-  type AuthenticatedUser,
   type Message,
+  type StoredSession,
   type Thread,
 } from "@/lib/client";
-import { Gate, type Registration } from "@/components/gate";
+import { DEV_UID_KEY, Gate, type Registration } from "@/components/gate";
 import { Composer } from "@/components/composer";
 import { MessageList } from "@/components/message-list";
 import { Sidebar } from "@/components/sidebar";
@@ -18,23 +20,27 @@ import { Splash } from "@/components/splash";
 import { Topbar } from "@/components/topbar";
 import { SearchOverlay } from "@/components/search-overlay";
 
-const TOKEN_KEY = "bella.session";
 const THEME_KEY = "bella.dark";
 const SPLASH_KEY = "bella.splash-seen";
 
-interface StoredSession {
-  token: string;
-  user: AuthenticatedUser;
+/**
+ * The chat surface, thrown away and built anew each time someone signs out.
+ *
+ * Everything on screen is somebody's private conversation. Starting over leaves no list to
+ * forget to clear, and no late response that could put one back in front of the next person.
+ */
+export function ChatShell() {
+  const [visit, setVisit] = useState(0);
+  const startOver = useCallback(() => setVisit((current) => current + 1), []);
+  return <Shell key={visit} onSignedOut={startOver} />;
 }
 
 /**
- * The chat surface.
- *
  * State lives here rather than in a store: there is one screen, and the only genuinely
  * moving part is a single in-flight reply. `streaming` holds the id of the assistant row
  * being written, which is what tells the composer to offer Stop instead of Send.
  */
-export function ChatShell() {
+function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
@@ -55,17 +61,24 @@ export function ChatShell() {
   // Aborts the reader, not the generation. Stopping is a separate, explicit API call —
   // closing a laptop lid should not discard an answer that is already being paid for.
   const abortRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => abortRef.current?.(), []);
+
+  // Goes up whenever the transcript on screen is replaced or added to. A response that was
+  // asked for before the latest change belongs to something no longer shown.
+  const viewRef = useRef(0);
+
+  /** Leave whatever is on screen. A reply being written carries on, on the server. */
+  const leaveThread = useCallback(() => {
+    abortRef.current?.();
+    abortRef.current = null;
+    setStreaming(null);
+    setError(null);
+    viewRef.current++;
+  }, []);
 
   // ── session ────────────────────────────────────────────────────────────────
   useEffect(() => {
-    const stored = localStorage.getItem(TOKEN_KEY);
-    if (stored) {
-      try {
-        setSession(JSON.parse(stored) as StoredSession);
-      } catch {
-        localStorage.removeItem(TOKEN_KEY);
-      }
-    }
+    setSession(readSession());
     // Dark mode is a class on <body>, which is what the ported stylesheet keys off.
     const storedDark = localStorage.getItem(THEME_KEY) === "1";
     setDark(storedDark);
@@ -90,13 +103,22 @@ export function ChatShell() {
     setSplash(false);
   }, []);
 
+  const forgetSession = useCallback(() => {
+    localStorage.removeItem(SESSION_KEY);
+    onSignedOut();
+  }, [onSignedOut]);
+
   const signOut = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    setSession(null);
-    setThreads([]);
-    setThreadId(null);
-    setMessages([]);
-  }, []);
+    // Best effort: with no connection, this browser still has to let go of the chat.
+    if (session) void api.logout(session.token).catch(() => undefined);
+    forgetSession();
+  }, [session, forgetSession]);
+
+  /** Somebody else is at the keyboard, so they must not be given the same account. */
+  const notYou = useCallback(() => {
+    localStorage.removeItem(DEV_UID_KEY);
+    signOut();
+  }, [signOut]);
 
   const register = useCallback(async (registration: Registration) => {
     setSigningIn(true);
@@ -119,7 +141,7 @@ export function ChatShell() {
       });
       next.user = { ...next.user, preferred_name: profile.preferred_name };
 
-      localStorage.setItem(TOKEN_KEY, JSON.stringify(next));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(next));
       setSession(next);
     } catch (caught) {
       setAuthError(caught instanceof Error ? caught.message : "Could not sign in.");
@@ -128,16 +150,16 @@ export function ChatShell() {
     }
   }, []);
 
-  /** An expired access token looks exactly like a wrong one; both mean sign in again. */
+  /** The client has already tried to renew the session, so a 401 means sign in again. */
   const handle = useCallback(
     (caught: unknown) => {
       if (caught instanceof ApiError && caught.status === 401) {
-        signOut();
+        forgetSession();
         return;
       }
       setError(caught instanceof Error ? caught.message : "Something went wrong.");
     },
-    [signOut],
+    [forgetSession],
   );
 
   // ── threads ────────────────────────────────────────────────────────────────
@@ -154,42 +176,38 @@ export function ChatShell() {
     void refreshThreads();
   }, [refreshThreads]);
 
+  /** Show the stored messages, and return them unless the reader has moved on. */
   const reloadMessages = useCallback(
-    async (id: string) => {
-      if (!session) return;
+    async (id: string): Promise<Message[] | null> => {
+      if (!session) return null;
+      const view = viewRef.current;
       try {
-        setMessages((await api.listMessages(session.token, id)).items);
+        const { items } = await api.listMessages(session.token, id);
+        if (viewRef.current !== view) return null;
+        setMessages(items);
+        return items;
       } catch (caught) {
         handle(caught);
+        return null;
       }
     },
     [session, handle],
   );
 
-  const openThread = useCallback(
-    async (id: string) => {
-      abortRef.current?.();
-      abortRef.current = null;
-      setThreadId(id);
-      setStreaming(null);
-      setError(null);
-      await reloadMessages(id);
-    },
-    [reloadMessages],
-  );
-
   const newThread = useCallback(async () => {
     if (!session) return;
+    const view = viewRef.current;
     try {
       const thread = await api.createThread(session.token);
       setThreads((current) => [thread, ...current]);
+      if (viewRef.current !== view) return;
+      leaveThread();
       setThreadId(thread.id);
       setMessages([]);
-      setError(null);
     } catch (caught) {
       handle(caught);
     }
-  }, [session, handle]);
+  }, [session, handle, leaveThread]);
 
   const removeThread = useCallback(
     async (id: string) => {
@@ -198,6 +216,7 @@ export function ChatShell() {
         await api.deleteThread(session.token, id);
         setThreads((current) => current.filter((thread) => thread.id !== id));
         if (threadId === id) {
+          leaveThread();
           setThreadId(null);
           setMessages([]);
         }
@@ -205,12 +224,13 @@ export function ChatShell() {
         handle(caught);
       }
     },
-    [session, threadId, handle],
+    [session, threadId, handle, leaveThread],
   );
 
   // ── streaming ──────────────────────────────────────────────────────────────
   const consume = useCallback(
     (token: string, assistantId: string, streamUrl: string, activeThreadId: string) => {
+      viewRef.current++;
       setStreaming(assistantId);
 
       abortRef.current = streamReply(token, streamUrl, {
@@ -225,6 +245,11 @@ export function ChatShell() {
         onDone: () => {
           setStreaming(null);
           abortRef.current = null;
+          setMessages((current) =>
+            current.map((row) =>
+              row.id === assistantId ? { ...row, status: "complete" } : row,
+            ),
+          );
           // The stored rows are authoritative: they carry the final status and the model,
           // and the server may have named the thread while the reply was being written.
           void reloadMessages(activeThreadId);
@@ -245,21 +270,43 @@ export function ChatShell() {
     [reloadMessages, refreshThreads],
   );
 
+  const openThread = useCallback(
+    async (id: string) => {
+      if (!session) return;
+      leaveThread();
+      setThreadId(id);
+      const last = (await reloadMessages(id))?.at(-1);
+      // Left while Bella was still answering, or before she had started.
+      if (last && (last.status === "pending" || last.status === "streaming")) {
+        consume(
+          session.token,
+          last.id,
+          `/v1/threads/${id}/stream?message_id=${last.id}`,
+          id,
+        );
+      }
+    },
+    [session, reloadMessages, consume, leaveThread],
+  );
+
   const send = useCallback(
     async (content: string) => {
       if (!session) return;
       setError(null);
+      const view = ++viewRef.current;
 
       try {
         let active = threadId;
         if (!active) {
           const thread = await api.createThread(session.token);
           setThreads((current) => [thread, ...current]);
-          setThreadId(thread.id);
+          if (viewRef.current === view) setThreadId(thread.id);
           active = thread.id;
         }
 
         const accepted = await api.send(session.token, active, content);
+        // Another chat is open by now. This one shows the turn when it is next opened.
+        if (viewRef.current !== view) return;
         const now = new Date().toISOString();
 
         // Both rows already exist on the server. This mirrors them locally so the screen
@@ -305,25 +352,29 @@ export function ChatShell() {
 
   const stop = useCallback(async () => {
     if (!session || !threadId || !streaming) return;
-    const target = streaming;
+    abortRef.current?.();
+    abortRef.current = null;
+    setStreaming(null);
+    // Not reloaded: the words so far are on screen now, and reach the database only once
+    // the writer has noticed that it should stop.
+    setMessages((current) =>
+      current.map((row) =>
+        row.id === streaming ? { ...row, status: "cancelled" } : row,
+      ),
+    );
     try {
-      abortRef.current?.();
-      abortRef.current = null;
-      await api.cancel(session.token, threadId, target);
+      await api.cancel(session.token, threadId, streaming);
     } catch (caught) {
       handle(caught);
-    } finally {
-      setStreaming(null);
-      await reloadMessages(threadId);
     }
-  }, [session, threadId, streaming, reloadMessages, handle]);
+  }, [session, threadId, streaming, handle]);
 
   const regenerate = useCallback(
     async (messageId: string) => {
       if (!session || !threadId) return;
       try {
         const accepted = await api.regenerate(session.token, threadId, messageId);
-        await reloadMessages(threadId);
+        if (!(await reloadMessages(threadId))) return;
         consume(
           session.token,
           accepted.assistant_message_id,
@@ -423,7 +474,7 @@ export function ChatShell() {
           onCreate={newThread}
           onDelete={removeThread}
           onRename={renameThread}
-          onSignOut={signOut}
+          onSignOut={notYou}
         />
 
         <div id="chat-area">

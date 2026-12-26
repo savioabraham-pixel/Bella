@@ -99,6 +99,92 @@ export class ApiError extends Error {
   }
 }
 
+export interface StoredSession {
+  token: string;
+  user: AuthenticatedUser;
+}
+
+export const SESSION_KEY = "bella.session";
+
+export function readSession(): StoredSession | null {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as StoredSession;
+  } catch {
+    localStorage.removeItem(SESSION_KEY);
+    return null;
+  }
+}
+
+function ownerOf(token: string): string {
+  const payload = (token.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+  return (JSON.parse(atob(payload)) as { sub: string }).sub;
+}
+
+/**
+ * The stored token, which this tab or another may have renewed since `token` was read.
+ *
+ * Null when nobody is signed in any more, or somebody else is: a page left open from one
+ * person's session must never act as the next.
+ */
+function currentToken(token: string): string | null {
+  const session = readSession();
+  return session && session.user.id === ownerOf(token) ? session.token : null;
+}
+
+/**
+ * Trade the refresh cookie for a new access token. Null means the session is over.
+ *
+ * One at a time across all tabs. A refresh token works once, and the server reads a second
+ * use as theft and ends the session.
+ */
+async function renew(expired: string): Promise<string | null> {
+  return await navigator.locks.request("bella.refresh", async () => {
+    const token = currentToken(expired);
+    if (token !== expired) return token;
+
+    const next = await request<SessionResponse>("/auth/refresh", null, {
+      method: "POST",
+    });
+    const session = readSession();
+    // Signed out, or replaced by someone else, while the request was on its way.
+    if (!session || currentToken(expired) === null) return null;
+    if (next.user.id !== session.user.id) return null;
+
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ ...session, token: next.access_token }),
+    );
+    return next.access_token;
+  });
+}
+
+/** `fetch` as the signed-in person, renewing an expired access token once. */
+async function authorizedFetch(
+  path: string,
+  token: string | null,
+  init: RequestInit,
+): Promise<Response> {
+  const attempt = (bearer: string | null) =>
+    fetch(`${V1}${path}`, {
+      ...init,
+      headers: {
+        ...init.headers,
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+      },
+      // The refresh cookie is path-scoped to the auth routes and must ride along there.
+      credentials: "include",
+    });
+
+  if (!token) return attempt(null);
+
+  const current = currentToken(token) ?? token;
+  const response = await attempt(current);
+  if (response.status !== 401) return response;
+
+  const renewed = await renew(current);
+  return renewed ? attempt(renewed) : response;
+}
+
 /** The API's error envelope, which every failure uses. */
 interface ErrorEnvelope {
   error?: { code?: string; message?: string };
@@ -109,15 +195,9 @@ async function request<T>(
   token: string | null,
   init: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(`${V1}${path}`, {
+  const response = await authorizedFetch(path, token, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-    // The refresh cookie is path-scoped to /v1/auth and must ride along on sign-in.
-    credentials: "include",
+    headers: { "Content-Type": "application/json", ...init.headers },
   });
 
   if (!response.ok) {
@@ -135,6 +215,27 @@ async function request<T>(
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/**
+ * Every page of a list, in order.
+ *
+ * shortcut: a long chat is read whole each time, 100 rows a request; load the newest page
+ * first and older ones on scroll when chats pass a few thousand messages.
+ */
+async function requestAll<T>(path: string, token: string): Promise<{ items: T[] }> {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+    const page: { items: T[]; next_cursor: string | null } = await request(
+      `${path}?limit=100${query}`,
+      token,
+    );
+    items.push(...page.items);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return { items };
 }
 
 /**
@@ -180,6 +281,21 @@ export const api = {
     });
   },
 
+  /** End the session on the server too, so that its refresh cookie stops working. */
+  async logout(token: string): Promise<void> {
+    const end = (bearer: string) => request("/auth/logout", bearer, { method: "POST" });
+    try {
+      await end(token);
+    } catch (caught) {
+      if (!(caught instanceof ApiError && caught.status === 401)) throw caught;
+      // The access token had expired, but the session behind it is still open.
+      const session = await request<SessionResponse>("/auth/refresh", null, {
+        method: "POST",
+      });
+      await end(session.access_token);
+    }
+  },
+
   updateProfile(
     token: string,
     patch: Record<string, string | null>,
@@ -187,8 +303,8 @@ export const api = {
     return request("/me", token, { method: "PATCH", body: JSON.stringify(patch) });
   },
 
-  listThreads(token: string): Promise<{ items: Thread[]; next_cursor: string | null }> {
-    return request("/threads?limit=50", token);
+  listThreads(token: string): Promise<{ items: Thread[] }> {
+    return requestAll("/threads", token);
   },
 
   createThread(token: string): Promise<Thread> {
@@ -215,7 +331,7 @@ export const api = {
   },
 
   listMessages(token: string, threadId: string): Promise<{ items: Message[] }> {
-    return request(`/threads/${threadId}/messages?limit=100`, token);
+    return requestAll(`/threads/${threadId}/messages`, token);
   },
 
   send(token: string, threadId: string, content: string): Promise<Accepted> {
@@ -249,12 +365,18 @@ export interface StreamHandlers {
   onError(message: string): void;
 }
 
+const RECONNECT_ATTEMPTS = 5;
+const RECONNECT_DELAY_MS = 1000;
+
 /**
  * Consume an SSE reply.
  *
  * Returns an abort function. Aborting only drops *this reader* — the server keeps
  * generating, which is deliberate: closing a laptop lid should not discard the answer.
  * Stopping generation is a separate, explicit call to `api.cancel`.
+ *
+ * A dropped connection is picked up where it broke off. `EventSource` would do that by
+ * itself; with `fetch` it is this function's job.
  */
 export function streamReply(
   token: string,
@@ -262,59 +384,79 @@ export function streamReply(
   handlers: StreamHandlers,
 ): () => void {
   const controller = new AbortController();
+  // The server returns `/v1/threads/…/stream`; the client adds whichever prefix it uses.
+  const path = streamUrl.replace(/^\/v1/, "");
+  let lastEventId = "";
 
-  void (async () => {
-    try {
-      // The server returns `/v1/threads/…/stream`; rebase it onto whichever prefix this
-      // client is using rather than trusting the path to already be reachable.
-      const url = `${V1}${streamUrl.replace(/^\/v1/, "")}`;
-      const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
-        signal: controller.signal,
-      });
+  /** Read one connection. True once the reply has ended, false if it broke off early. */
+  async function read(): Promise<boolean> {
+    const response = await authorizedFetch(path, token, {
+      headers: {
+        Accept: "text/event-stream",
+        ...(lastEventId ? { "Last-Event-ID": lastEventId } : {}),
+      },
+      signal: controller.signal,
+    });
 
-      if (!response.ok || !response.body) {
-        handlers.onError(`Stream failed (${response.status})`);
-        return;
-      }
+    if (!response.ok || !response.body) {
+      const message = `Stream failed (${response.status})`;
+      throw new ApiError("stream_failed", message, response.status);
+    }
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
 
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return false;
 
-        buffer += decoder.decode(value, { stream: true });
+      buffer += decoder.decode(value, { stream: true });
 
-        // Frames are separated by a blank line. Anything after the last separator is a
-        // partial frame and stays in the buffer until the rest of it arrives.
-        const frames = buffer.split("\n\n");
-        buffer = frames.pop() ?? "";
+      // Frames are separated by a blank line. Anything after the last separator is a
+      // partial frame and stays in the buffer until the rest of it arrives.
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() ?? "";
 
-        for (const frame of frames) {
-          if (!frame.trim() || frame.startsWith(":")) continue; // heartbeat
+      for (const frame of frames) {
+        if (!frame.trim() || frame.startsWith(":")) continue; // heartbeat
 
-          let event = "message";
-          let data = "{}";
-          for (const line of frame.split("\n")) {
-            if (line.startsWith("event: ")) event = line.slice(7);
-            else if (line.startsWith("data: ")) data = line.slice(6);
-          }
+        let event = "message";
+        let data = "{}";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("id: ")) lastEventId = line.slice(4);
+          else if (line.startsWith("event: ")) event = line.slice(7);
+          else if (line.startsWith("data: ")) data = line.slice(6);
+        }
 
-          const payload = JSON.parse(data) as { text?: string; message?: string };
-          if (event === "delta" && payload.text) handlers.onDelta(payload.text);
-          else if (event === "done") return handlers.onDone();
-          else if (event === "error") {
-            return handlers.onError(payload.message ?? "Something went wrong.");
-          }
+        const payload = JSON.parse(data) as { text?: string; message?: string };
+        if (event === "delta" && payload.text) handlers.onDelta(payload.text);
+        else if (event === "done") {
+          handlers.onDone();
+          return true;
+        } else if (event === "error") {
+          handlers.onError(payload.message ?? "Something went wrong.");
+          return true;
         }
       }
-      handlers.onDone();
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      handlers.onError(error instanceof Error ? error.message : "Connection lost.");
+    }
+  }
+
+  void (async () => {
+    for (let attempt = 1; !controller.signal.aborted; attempt++) {
+      try {
+        if (await read()) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        // A refusal, not a dropped connection: asking again would get the same answer.
+        if (error instanceof ApiError && error.status < 500) {
+          return handlers.onError(error.message);
+        }
+      }
+      if (attempt > RECONNECT_ATTEMPTS) {
+        return handlers.onError("Connection lost. Open the chat again to see the reply.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, RECONNECT_DELAY_MS));
     }
   })();
 

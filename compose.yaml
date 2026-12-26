@@ -32,6 +32,9 @@ x-api-env: &api-env
   AUTH_PROVIDER: mock
   # http://localhost never returns a Secure cookie; deployed environments leave this true.
   REFRESH_COOKIE_SECURE: "false"
+  # The browser calls /api/v1 on the web origin and Next forwards it (see next.config.ts), so
+  # that is the path the cookie has to match.
+  REFRESH_COOKIE_PATH: /api/v1/auth
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
   STORAGE_BACKEND: local

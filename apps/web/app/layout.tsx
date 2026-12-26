@@ -43,6 +43,10 @@ export const viewport: Viewport = {
   ],
 };
 
+// The CSP allows only scripts that carry this request's nonce (see middleware.ts). A page
+// rendered at build time has none, and its scripts would all be blocked.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
