@@ -18,7 +18,16 @@ x-prod-env: &prod-env
   LOG_FORMAT: json
   DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
   REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+  # At least 32 characters: openssl rand -hex 32
   JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+  # compose.yaml's development values would otherwise carry over into this file.
+  AUTH_PROVIDER: firebase
+  FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID is required}
+  LLM_PROVIDER: gemini
+  LLM_API_KEY: ${LLM_API_KEY:?LLM_API_KEY is required}
+  REFRESH_COOKIE_SECURE: "true"
+  # Deployed browsers call the API on its own hostname, without the /api prefix.
+  REFRESH_COOKIE_PATH: /v1/auth
   CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
   TRUSTED_HOSTS: ${TRUSTED_HOSTS:?TRUSTED_HOSTS is required}
   OTEL_ENABLED: "true"
@@ -33,8 +42,9 @@ services:
       target: prod
     image: bella-api:${IMAGE_TAG:-latest}
     environment: *prod-env
-    # No source mount: the image is the artefact.
-    volumes: []
+    # No source mount: the image is the artefact. `!reset`, because a plain empty list is
+    # merged with the one in compose.yaml and removes nothing.
+    volumes: !reset []
     read_only: true
     tmpfs:
       - /tmp:size=64m
@@ -55,7 +65,7 @@ services:
       target: prod
     image: bella-worker:${IMAGE_TAG:-latest}
     environment: *prod-env
-    volumes: []
+    volumes: !reset []
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -71,12 +81,15 @@ services:
       context: ./apps/web
       dockerfile: ../../infra/docker/web/Dockerfile
       target: prod
+      args:
+        # Compiled into the browser bundle, so setting it at run time would be too late.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
     image: bella-web:${IMAGE_TAG:-latest}
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: ${API_INTERNAL_URL:-http://api:8000}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
-    volumes: []
+    volumes: !reset []
     read_only: true
     tmpfs:
       - /tmp:size=64m

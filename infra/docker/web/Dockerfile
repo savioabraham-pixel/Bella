@@ -79,7 +79,10 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-ENV NODE_ENV=production
+# Next compiles NEXT_PUBLIC_* values into the bundle. Empty means same-origin.
+ARG NEXT_PUBLIC_API_URL=
+ENV NODE_ENV=production \
+    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 RUN pnpm build
 

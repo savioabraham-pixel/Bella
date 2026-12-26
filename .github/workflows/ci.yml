@@ -158,6 +158,8 @@ jobs:
           DATABASE_URL: postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder
           REDIS_URL: redis://127.0.0.1:6379/0
           JWT_SECRET: build-time-placeholder-not-used
+          FIREBASE_PROJECT_ID: placeholder
+          LLM_API_KEY: placeholder
           CORS_ORIGINS: https://api.example.test
           TRUSTED_HOSTS: "*"
         run: docker compose -f compose.yaml -f compose.prod.yaml build api web
@@ -194,6 +196,8 @@ jobs:
           DATABASE_URL: postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder
           REDIS_URL: redis://127.0.0.1:6379/0
           JWT_SECRET: build-time-placeholder-not-used
+          FIREBASE_PROJECT_ID: placeholder
+          LLM_API_KEY: placeholder
           CORS_ORIGINS: https://api.example.test
           TRUSTED_HOSTS: "*"
         run: docker compose -f compose.yaml -f compose.prod.yaml build
@@ -203,7 +207,11 @@ jobs:
           docker run -d --name api-smoke \
             -e DATABASE_URL=postgresql://u:p@127.0.0.1:5432/x \
             -e REDIS_URL=redis://127.0.0.1:6379/0 \
-            -e JWT_SECRET=ci-smoke-secret \
+            -e JWT_SECRET=ci-smoke-secret-0123456789abcdef0123456789 \
+            -e AUTH_PROVIDER=firebase \
+            -e FIREBASE_PROJECT_ID=ci-smoke \
+            -e LLM_PROVIDER=gemini \
+            -e LLM_API_KEY=ci-smoke \
             -e CORS_ORIGINS=https://example.test \
             -e TRUSTED_HOSTS='*' \
             -p 8000:8000 bella-api:latest
