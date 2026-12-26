@@ -18,6 +18,9 @@ There is no semantic history: you cannot answer "when did OTP login land" or "wh
 threading" from `git log`. Every change is a whole-file diff on a 315 KB file, so `git blame`
 and bisect are effectively unusable.
 
+Line numbers in this document refer to the version of 9 August 2026
+(`git show a8009a2:index.html`).
+
 ## 2. Anatomy of `index.html`
 
 ```
@@ -82,12 +85,11 @@ Ordered by severity. Everything below was read out of the file, not inferred.
 **C1 — Nineteen real people's private lives are compiled into a publicly served file.**
 `PROFILES`, `BACKGROUNDS`, `FOLLOWUP` and `USER_CTX` (lines 1451–1540) contain full names,
 family relationships, employers and job titles, children's schools and grades, home
-neighbourhoods, cars, and — most seriously — health and bereavement details: a recent eye
-surgery, a father's recovery from critical illness, and a bereavement flagged with "NEVER
-mention unless she does". This is special-category personal data. `index.html` is served
-unauthenticated from GitHub Pages; anyone can read all of it with View Source, and the full
-history of edits to it is in the public git log. Removing it from the current file does not
-remediate the exposure — it remains in every historical commit.
+neighbourhoods, cars, and — most seriously — health and bereavement details. This is
+special-category personal data. `index.html` is served unauthenticated from GitHub Pages;
+anyone can read all of it with View Source, and the full history of edits to it is in the
+public git log. Removing it from the current file does not remediate the exposure — it remains
+in every historical commit.
 
 **C2 — Backend endpoints are unauthenticated and keyed on a guessable identifier.**
 No call attaches a Firebase ID token or any credential. `POST /memory-read` takes
@@ -171,7 +173,7 @@ remember where I parked" is persisted as a long-term fact.
 
 **M5 — Fragile identity parsing.** `handleIdentityInput()` is eight regexes plus a noise-word
 denylist plus "take the first word". `matchName()` and the `AMBIGUOUS_NAMES` list encode a
-disambiguation rule (two people named Sreya) that belongs in data, not control flow.
+disambiguation rule (two people with the same first name) that belongs in data, not control flow.
 
 **M6 — Blocking browser dialogs.** `prompt()` for rename, `confirm()` for delete, `alert()` for
 recording errors. These are unstyled, unusable in installed-PWA contexts, and blocked in some

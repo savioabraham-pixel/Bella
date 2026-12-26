@@ -262,9 +262,15 @@ rules. Read the current version from there:
 git show origin/main:index.html > /tmp/bella-legacy.html
 ```
 
-The `index.html` on this branch is an older snapshot from August 2026. It stays because
 [docs/01-current-state.md](docs/01-current-state.md), which lists what the old app gets wrong, and
-[docs/11-status.md](docs/11-status.md) refer to its line numbers.
+[docs/11-status.md](docs/11-status.md) refer to line numbers in the version of 9 August 2026:
 
-Both copies contain personal details of real people. Take behaviour from them, never data, and use
-invented people in code, tests and docs.
+```bash
+git show a8009a2:index.html > /tmp/bella-legacy-august.html
+```
+
+This branch has no copy of its own, because the file contains personal details of real people. Take
+behaviour from it, never data, and use invented people in code, tests and docs.
+
+A merge between the two branches stops at `index.html`, because one side changed it and the other
+deleted it. Keep `main`'s copy until the new app replaces the old one: it is the live site.

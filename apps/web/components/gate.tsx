@@ -487,7 +487,7 @@ export function Gate({
                   </div>
                   <input
                     style={field}
-                    placeholder="e.g. Savio, Joy, Neil…"
+                    placeholder="e.g. Asha, Ravi, Anita…"
                     value={preferredName}
                     onChange={(event) => setPreferredName(event.target.value)}
                   />

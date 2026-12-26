@@ -4,7 +4,7 @@ These documents describe **where Bella is today** (one 5,540-line `index.html`) 
 robust, full-fledged application looks like**, with the stack, data model, contracts,
 security posture, infrastructure and a staged migration plan to get there.
 
-Written on branch `beta`. Nothing here changes `index.html` or `main`.
+Written on branch `beta`. Nothing here changes `main`.
 
 ## Read in this order
 

@@ -107,8 +107,8 @@ migration. Treat the persona as testable:
 
 **Golden set.** 100–200 recorded (input, context, expected-behaviour) cases drawn from real
 usage, covering: correct preferred name, the mandatory family follow-up after a positive
-response, empathy-first on a negative response, the Sreya/Purbita disambiguation, never
-mentioning Shayani's bereavement unprompted, refusing to reveal one user's data to another,
+response, empathy-first on a negative response, telling apart two people with the same first
+name, never raising a bereavement unprompted, refusing to reveal one user's data to another,
 tone limits (≤1 endearment, no flowery metaphor), and Hinglish/Benglish handling.
 
 **Assertions** are a mix of deterministic checks (does the reply contain the exact family

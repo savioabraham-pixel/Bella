@@ -209,12 +209,12 @@ async def test_the_prompt_carries_the_users_preferred_name(
     """The persona is rendered server-side from the caller's own rows."""
     token = await token_for(app_client, "fb_g6", name="Savio")
     await app_client.patch(
-        ME_URL, headers=bearer(token), json={"preferred_name": "Munu", "timezone": "Asia/Kolkata"}
+        ME_URL, headers=bearer(token), json={"preferred_name": "Nina", "timezone": "Asia/Kolkata"}
     )
     await app_client.post(
         "/v1/me/relationships",
         headers=bearer(token),
-        json={"name": "Jishnu", "relation": "child", "notes": "MSc in Birmingham"},
+        json={"name": "Ravi", "relation": "child", "notes": "plays the cello"},
     )
 
     thread_id = await make_thread(app_client, token)
