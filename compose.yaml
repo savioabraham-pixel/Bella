@@ -20,7 +20,6 @@ x-logging: &default-logging
 
 x-api-env: &api-env
   ENVIRONMENT: local
-  DEBUG: "true"
   LOG_LEVEL: DEBUG
   LOG_FORMAT: console
   DATABASE_URL: postgresql://bella_app:bella_app_local@postgres:5432/bella
@@ -35,13 +34,7 @@ x-api-env: &api-env
   # The browser calls /api/v1 on the web origin and Next forwards it (see next.config.ts), so
   # that is the path the cookie has to match.
   REFRESH_COOKIE_PATH: /api/v1/auth
-  SMTP_HOST: mailpit
-  SMTP_PORT: "1025"
-  STORAGE_BACKEND: local
-  STORAGE_LOCAL_PATH: /var/lib/bella/storage
-  MOCK_PROVIDER_URL: http://mock-providers:9000
   LLM_PROVIDER: mock
-  TTS_PROVIDER: mock
 
 services:
   # ── data ────────────────────────────────────────────────────────────────────
@@ -120,27 +113,6 @@ services:
         condition: service_healthy
     logging: *default-logging
 
-  worker:
-    build:
-      context: ./apps/api
-      dockerfile: ../../infra/docker/worker/Dockerfile
-      target: dev
-    image: bella-worker:dev
-    restart: unless-stopped
-    environment: *api-env
-    volumes:
-      # Its own venv volume: the worker is a separate image with extra system libraries,
-      # so it must not be masked by the API's.
-      - ./apps/api:/app:cached
-      - worker-venv:/app/.venv
-      - storage-data:/var/lib/bella/storage
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    logging: *default-logging
-
   web:
     build:
       context: ./apps/web
@@ -210,7 +182,6 @@ volumes:
   redis-data:
   storage-data:
   api-venv:
-  worker-venv:
   web-node-modules:
   web-next-cache:
 

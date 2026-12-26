@@ -71,17 +71,6 @@ async def dispose_engine() -> None:
     _session_factory = None
 
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
-    """Unscoped session. Use only for anonymous routes (auth, health)."""
-    async with get_session_factory()() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-
-
 @asynccontextmanager
 async def session_for_user(user_id: uuid.UUID) -> AsyncGenerator[AsyncSession, None]:
     """Session with RLS scoped to one user for the life of the transaction."""

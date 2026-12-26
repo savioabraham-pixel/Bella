@@ -18,7 +18,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.core.errors import ForbiddenError, UnauthorizedError
+from app.core.errors import UnauthorizedError
 from app.core.logging import user_id_ctx
 from app.core.security import verify_access_token
 from app.db.session import session_for_user
@@ -26,8 +26,6 @@ from app.db.session import session_for_user
 # auto_error=False so a missing header produces our error envelope rather than FastAPI's
 # bare `{"detail": ...}`.
 _bearer = HTTPBearer(auto_error=False, scheme_name="BellaAccessToken")
-
-ROLE_ORDER: dict[str, int] = {"member": 0, "admin": 1, "owner": 2}
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,9 +35,6 @@ class Principal:
     user_id: uuid.UUID
     session_id: uuid.UUID
     role: str
-
-    def has_role(self, minimum: str) -> bool:
-        return ROLE_ORDER.get(self.role, -1) >= ROLE_ORDER[minimum]
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -95,17 +90,6 @@ async def get_scoped_session(principal: CurrentUser) -> AsyncGenerator[AsyncSess
 # could be told a turn was saved that then failed to save, or ask for it before it existed, and
 # a streamed reply would hold its connection until the last byte.
 ScopedSession = Annotated[AsyncSession, Depends(get_scoped_session, scope="function")]
-
-
-def require_role(minimum: str) -> object:
-    """Route guard for the admin surface. Every use is audited at the call site."""
-
-    async def _guard(principal: CurrentUser) -> Principal:
-        if not principal.has_role(minimum):
-            raise ForbiddenError("You do not have permission to do that.")
-        return principal
-
-    return Depends(_guard)
 
 
 ClientIp = Annotated[str | None, Depends(client_ip)]

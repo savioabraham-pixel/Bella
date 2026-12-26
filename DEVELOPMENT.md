@@ -35,7 +35,6 @@ apps/
 infra/
   docker/
     api/        API image        (base → deps → dev → prod)
-    worker/     Worker image     (adds poppler/tesseract; no HTTP surface)
     web/        Web image        (deps → dev → builder → prod, standalone output)
     postgres/   pgvector + roles, privileges and the test database
 packages/
@@ -48,15 +47,13 @@ docs/           architecture, data model, API contract, roadmap
 | Service | Image | Purpose |
 |---|---|---|
 | `postgres` | `bella-postgres:dev` | Postgres 17 + pgvector, roles, test database |
-| `redis` | `redis:7.4-alpine` | Replies in progress (replay, locks, Stop), signed-out sessions, the worker's queue |
+| `redis` | `redis:7.4-alpine` | Replies in progress (replay, locks, Stop) and signed-out sessions |
 | `api` | `bella-api:dev` | FastAPI, hot reload |
-| `worker` | `bella-worker:dev` | ARQ background jobs; only a health probe so far |
 | `web` | `bella-web:dev` | Next.js dev server |
 | `mailpit` | `axllent/mailpit` | Catches all outbound mail |
 | `migrate` | `bella-api:dev` | One-shot Alembic runner (`tools` profile) |
 
-Each image is built from its own Dockerfile and can be built independently — the worker
-deliberately does **not** derive `FROM bella-api`, so the two build in parallel in CI.
+Each image is built from its own Dockerfile and can be built independently.
 
 ---
 
@@ -98,7 +95,7 @@ stays:
 
 ```bash
 make down
-docker volume rm bella_api-venv bella_worker-venv bella_web-node-modules bella_web-next-cache
+docker volume rm bella_api-venv bella_web-node-modules bella_web-next-cache
 make build
 make up
 make migrate
@@ -114,7 +111,7 @@ There are three roles, and the distinction is load-bearing:
 |---|---|---|---|
 | `bella` | superuser, local only | everything | bypassed |
 | `bella_migrator` | Alembic, seeds, admin jobs | DDL + DML, owns the tables | bypassed (owner) |
-| `bella_app` | **the API and worker at runtime** | DML only | **enforced** |
+| `bella_app` | **the API at runtime** | DML only | **enforced** |
 
 Row-Level Security does not apply to superusers or table owners. If the application
 connected as the owner, every policy in the schema would be decorative. That is why the
@@ -167,7 +164,7 @@ make test-web      # needs `make up` first
 would make every isolation assertion pass vacuously. The tests empty the database they are given,
 so they stop at once if its name does not end in `_test`.
 
-`make test-e2e` exists, but there are no browser tests behind it yet.
+There are no browser tests yet.
 
 Markers: `integration` (needs Postgres and Redis), `security` (cross-tenant isolation).
 

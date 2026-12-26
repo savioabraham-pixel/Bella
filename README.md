@@ -32,7 +32,7 @@ docker compose ps
 
 Keep the `-b beta`. Without it you get `main`, where these commands don't exist.
 
-`docker compose ps` should list six services, all `healthy` after a minute or so. If one can't start because a port is in use, free it: Bella uses 1025, 3000, 5432, 6379, 8000 and 8025.
+`docker compose ps` should list five services, all `healthy` after a minute or so. If one can't start because a port is in use, free it: Bella uses 1025, 3000, 5432, 6379, 8000 and 8025.
 
 ### Sign in
 

@@ -10,22 +10,18 @@ dependencies = [
     "fastapi>=0.121.0",
     "uvicorn[standard]>=0.32.0",
     "gunicorn>=23.0.0",
-    "python-multipart>=0.0.12",
     # settings & validation
     "pydantic>=2.9.0",
     "pydantic-settings>=2.6.0",
-    "email-validator>=2.2.0",
     # database
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30.0",
     "alembic>=1.14.0",
     "pgvector>=0.3.6",
-    # cache / queue
+    # cache
     "redis[hiredis]>=5.2.0",
-    "arq>=0.26.1",
     # auth
     "pyjwt[crypto]>=2.10.0",
-    "argon2-cffi>=23.1.0",
     # http & observability
     "httpx>=0.28.0",
     "tenacity>=9.0.0",
@@ -46,8 +42,6 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "pytest-cov>=6.0.0",
     "anyio>=4.6.0",
-    "respx>=0.21.1",
-    "testcontainers[postgres,redis]>=4.8.0",
     "ruff>=0.8.0",
     "mypy>=1.13.0",
     "types-redis>=4.6.0",
@@ -118,7 +112,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["app/db/migrations/versions/"]
 
 [[tool.mypy.overrides]]
-module = ["arq.*", "pgvector.*"]
+module = ["pgvector.*"]
 ignore_missing_imports = true
 
 

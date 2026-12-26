@@ -52,7 +52,7 @@ cheaper shape of work than the roadmap's week estimates assume.
    not met.
 2. **A deploy job.** CI runs `api-quality`, `web-quality`, `api-tests`, `security` and
    `prod-images`. `prod-images` proves an image *starts*; nothing ships.
-3. **Sentry.** `sentry_dsn` is declared in settings and read by nothing.
+3. **Sentry.** Not started.
 
 ---
 
@@ -70,11 +70,10 @@ cheaper shape of work than the roadmap's week estimates assume.
 | Tools / converter | 30 | `doConvert`, `doTZConvert`, `doUnitConvert`, `fetchExchangeRates`, `initLocation`, `insertGif` | Phase 5 |
 | UI shell | 100 | sidebar, drag/resize, emoji picker, photo cropper, clock, themes, `_mdBuildTable` | Phase 6 |
 
-**Over half the function count is UI plumbing.** Next.js plus the already-installed
-`react-markdown`, `rehype-sanitize`, `zustand` and `react-hook-form` delete most of it rather
-than port it — the hand-rolled markdown table builder (`_mdBuildTable`, `_mdCells`, `_mdInline`,
-`_mdExtractTables`) and the drag/resize handlers in particular. Do not read 5,540 lines as
-5,540 lines of rewrite.
+**Over half the function count is UI plumbing.** Next.js, `react-markdown` and
+`rehype-sanitize` delete most of it rather than port it — the hand-rolled markdown table builder
+(`_mdBuildTable`, `_mdCells`, `_mdInline`, `_mdExtractTables`) and the drag/resize
+handlers in particular. Do not read 5,540 lines as 5,540 lines of rewrite.
 
 ### Client state to migrate
 
@@ -205,8 +204,8 @@ being written count at their largest possible size.
 2. **A real auto-titler.** Titles are derived from the opening question, not generated.
 3. **Tool calling.** `tool_call` / `tool_result` are in the event contract and not yet
    emitted; `tool_invocations` is modelled and unused.
-4. Rate limiting. `rate_limit_enabled` and the per-class limits in [05](05-api-contract.md)
-   are configured and unenforced. Until they are, only the daily token limit caps spending.
+4. Rate limiting. The per-class limits in [05](05-api-contract.md) are designed but not
+   built. Until they are, only the daily token limit caps spending.
 
 **Known limitation.** Token counts are estimated from character classes, not tokenised. The
 estimate feeds budget decisions only — billing and usage come from the vendor's

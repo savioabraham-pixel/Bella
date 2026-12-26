@@ -34,14 +34,11 @@ class Settings(BaseSettings):
 
     # ── application ──────────────────────────────────────────────────────────
     environment: Environment = "local"
-    debug: bool = False
     service_name: str = "bella-api"
     version: str = "0.1.0"
     api_v1_prefix: str = "/v1"
 
     # ── networking ───────────────────────────────────────────────────────────
-    host: str = "0.0.0.0"  # noqa: S104 — bound inside a container, not on the host
-    port: int = 8000
     # NoDecode suppresses pydantic-settings' automatic JSON decoding of complex types,
     # which otherwise runs before the validator below and rejects a plain CSV value.
     cors_origins: Annotated[list[str], NoDecode] = Field(
@@ -85,16 +82,11 @@ class Settings(BaseSettings):
     refresh_cookie_secure: bool = True
     max_sessions_per_user: int = 10
 
-    # ── rate limiting ────────────────────────────────────────────────────────
-    rate_limit_enabled: bool = True
-    rate_limit_default_per_minute: int = 300
-
     # ── observability ────────────────────────────────────────────────────────
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"
     otel_enabled: bool = False
     otel_exporter_otlp_endpoint: str | None = None
-    sentry_dsn: SecretStr | None = None
 
     # ── providers ────────────────────────────────────────────────────────────
     # "mock" answers in-process: development and CI need no vendor account and no request
@@ -113,10 +105,6 @@ class Settings(BaseSettings):
     llm_fallback_model: str | None = None
 
     gemini_api_base: str = "https://generativelanguage.googleapis.com/v1beta"
-
-    tts_provider: str = "mock"
-    tts_api_key: SecretStr | None = None
-    mock_provider_url: str = "http://mock-providers:9000"
 
     # ── streaming ────────────────────────────────────────────────────────────
     # Deltas are mirrored into a Redis stream so a dropped connection resumes from
@@ -154,16 +142,6 @@ class Settings(BaseSettings):
     # once they are older than a generation could legitimately take — otherwise one replica
     # starting would fail another replica's in-flight reply.
     orphaned_generation_grace_seconds: int = 600
-
-    # ── storage ──────────────────────────────────────────────────────────────
-    storage_backend: Literal["local", "gcs"] = "local"
-    storage_bucket_uploads: str = "bella-uploads"
-    storage_local_path: str = "/var/lib/bella/storage"
-
-    # ── mail ─────────────────────────────────────────────────────────────────
-    smtp_host: str = "mailpit"
-    smtp_port: int = 1025
-    smtp_from: str = "bella@localhost"
 
     @field_validator("cors_origins", "trusted_hosts", mode="before")
     @classmethod
@@ -239,6 +217,3 @@ def get_settings() -> Settings:
     # Every field is either optional or supplied by the environment; pydantic-settings
     # populates them, which mypy cannot infer from the constructor signature.
     return Settings()
-
-
-SettingsDep = Annotated[Settings, Field()]

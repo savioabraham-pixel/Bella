@@ -57,18 +57,3 @@ class TimestampMixin:
         server_default=func.now(),
         onupdate=func.now(),
     )
-
-
-class SoftDeleteMixin:
-    """Soft delete for anything a user can restore or that audit needs to reference.
-
-    Hard deletion still happens for erasure requests — see the privacy module.
-    """
-
-    deleted_at: Mapped[dt.datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True, index=True
-    )
-
-    @property
-    def is_deleted(self) -> bool:
-        return self.deleted_at is not None

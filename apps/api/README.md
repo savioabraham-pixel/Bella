@@ -1,7 +1,6 @@
 # bella-api
 
-FastAPI backend for Bella. Runs as two processes from one codebase: the HTTP API and the
-ARQ worker.
+FastAPI backend for Bella.
 
 ```
 app/
@@ -9,8 +8,7 @@ app/
 ├── core/            config, logging, errors, middleware, redis
 ├── db/              declarative base, session/RLS scoping, models, migrations
 ├── modules/         one package per domain, each owning its routes and schemas
-├── api/v1/          the versioned surface — every router is mounted here
-└── workers/         ARQ task definitions and schedule
+└── api/v1/          the versioned surface — every router is mounted here
 ```
 
 Everything runs through Docker from the repository root; see

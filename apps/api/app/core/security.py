@@ -147,11 +147,6 @@ def parse_refresh_token_owner(token: str) -> uuid.UUID | None:
         return None
 
 
-def refresh_tokens_match(presented: str, stored_digest: bytes) -> bool:
-    """Constant-time comparison, so a timing signal cannot reveal a stored digest."""
-    return hmac.compare_digest(hash_refresh_token(presented), stored_digest)
-
-
 # ── request metadata ──────────────────────────────────────────────────────────
 def hash_ip(settings: Settings, ip: str | None) -> bytes | None:
     """Keyed hash of a client IP.

@@ -13,7 +13,6 @@ name: bella-prod
 
 x-prod-env: &prod-env
   ENVIRONMENT: production
-  DEBUG: "false"
   LOG_LEVEL: INFO
   LOG_FORMAT: json
   DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
@@ -32,7 +31,6 @@ x-prod-env: &prod-env
   TRUSTED_HOSTS: ${TRUSTED_HOSTS:?TRUSTED_HOSTS is required}
   OTEL_ENABLED: "true"
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-  SENTRY_DSN: ${SENTRY_DSN:-}
 
 services:
   api:
@@ -57,24 +55,6 @@ services:
         limits:
           cpus: "2"
           memory: 1G
-
-  worker:
-    build:
-      context: ./apps/api
-      dockerfile: ../../infra/docker/worker/Dockerfile
-      target: prod
-    image: bella-worker:${IMAGE_TAG:-latest}
-    environment: *prod-env
-    volumes: !reset []
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    deploy:
-      resources:
-        limits:
-          cpus: "2"
-          memory: 2G
 
   web:
     build:
