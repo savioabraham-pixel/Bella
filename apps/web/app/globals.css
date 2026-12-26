@@ -79,6 +79,10 @@ html {
 }
 
 body {
+  /* Set by the fonts in layout.tsx. The second file first: it answers only for its own
+     characters, and the first one ends in a system font that would answer for them all. */
+  --font-display: var(--font-display-ext), var(--font-display-latin);
+  --font-body: var(--font-body-ext), var(--font-body-latin);
   background-color: var(--surface);
   color: var(--text-primary);
   font-family: var(--font-body);
