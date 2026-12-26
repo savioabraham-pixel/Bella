@@ -17,3 +17,6 @@ node_modules/
 # Generated types
 next-env.d.ts
 *.tsbuildinfo
+
+# The old app's stylesheet, kept exactly as it was ported.
+app/legacy.css
