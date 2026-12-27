@@ -69,8 +69,8 @@ class User(Base, UUIDPrimaryKeyMixin):
         String(16), nullable=False, default="member", server_default=text("'member'")
     )
 
-    # Minors need verifiable guardian consent under the DPDP Act — two current users are
-    # in Grade 7 and one is a toddler, so this is modelled from day one rather than bolted on.
+    # Not used: Bella is for adults only (ADR-015). Letting minors in would need verifiable
+    # guardian consent under the DPDP Act, which is what these two columns are for.
     is_minor: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )

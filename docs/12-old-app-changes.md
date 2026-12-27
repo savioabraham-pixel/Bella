@@ -27,11 +27,11 @@ The new app has these by design:
 | # | What | In the new app today | Phase |
 |---|---|---|---|
 | 1 | Google and phone sign-in, "Not you?", and changing a phone number before or after losing it | Test sign-in only | 2, 6 |
-| 2 | Consent tick box, privacy notice, over-18 check | The API stores consents; there is no screen or age check | 2, 7 |
+| 2 | Consent tick box, privacy notice, over-18 check | At sign-up, with a draft text that the owner still has to approve. People who are moved from the old app must be asked too | 2, 7 |
 | 3 | Deleting an account, and downloading your data | Database table only | 7 |
 | 4 | Moving existing accounts, conversations and memories out of the Google Sheet | Not started | 2, 4 |
 | 5 | English by default, and Bengali, Hindi or Marathi when the person writes it or picks it with a button | Bella answers in whatever language she is addressed in | 6 |
-| 6 | The person's own time zone | The API can store it, but the web app never sends it, so everyone gets India time | 6 |
+| 6 | The person's own time zone | Done | 6 |
 | 7 | Looking things up on the web before answering, with sources | Missing | 5 |
 | 8 | Memory: remember, show, correct and forget | Database table only | 4 |
 | 9 | Microphone, and spoken replies in all four languages | Buttons only | 5 |

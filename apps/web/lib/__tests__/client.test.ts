@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SESSION_KEY, api, streamReply } from "@/lib/client";
+import { LEGAL_VERSION } from "@/lib/legal";
 
 const tokenFor = (person: string, issue: number) =>
   `x.${btoa(JSON.stringify({ sub: person, issue }))}.x`;
@@ -57,6 +58,28 @@ describe("lists", () => {
     const { items } = await api.listMessages(tokenFor("ann", 1), "t1");
 
     expect(items.map((message) => message.seq)).toEqual([1, 101]);
+  });
+});
+
+describe("agreeing to the privacy notice and the terms", () => {
+  it("records both, with the version that was shown", async () => {
+    fetchMock.mockImplementation(async () => json({}, 201));
+
+    await api.acceptLegal(tokenFor("ann", 1));
+
+    const sent = fetchMock.mock.calls.map(
+      ([, init]) => JSON.parse(init.body as string) as unknown,
+    );
+    expect(sent).toEqual([
+      { kind: "privacy", version: LEGAL_VERSION, granted: true },
+      { kind: "terms", version: LEGAL_VERSION, granted: true },
+    ]);
+  });
+
+  it("fails when the record could not be saved", async () => {
+    fetchMock.mockImplementation(async () => json({}, 500));
+
+    await expect(api.acceptLegal(tokenFor("ann", 1))).rejects.toThrow();
   });
 });
 

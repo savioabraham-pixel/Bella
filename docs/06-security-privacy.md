@@ -103,10 +103,12 @@ no consent record. That is the most serious compliance gap. Required:
 - Health, bereavement and children's data are `sensitivity='high'`: explicit opt-in, never
   surfaced proactively, excluded from digests and notifications, encrypted at the application
   layer if practical.
-- **Children.** Two users are Grade 7 and one is 24 months old. Under DPDP, processing a
-  child's data requires verifiable parental consent and prohibits behavioural targeting.
-  Model this explicitly: `users.is_minor`, a `guardian_user_id`, guardian-granted consent, and
-  reduced retention.
+- **Children.** Nobody under 18 can sign up (ADR-015 in [10](10-decision-log.md)). The browser
+  refuses before it sends anything, and the API refuses the date of birth. People can still tell
+  Bella about their children, and those details need the same care as health details.
+- **A paid Gemini key for real users.** On the free tier Google uses what people write to improve
+  its products, and reviewers may read it. The privacy notice does not say that, so it would be
+  untrue with a free key.
 
 ### Data subject rights
 

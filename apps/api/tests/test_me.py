@@ -7,11 +7,13 @@ row" is the same question the legacy `profileKey` answered wrongly.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 import pytest
 from httpx import AsyncClient
 
+from app.modules.me.schemas import age_on
 from tests.test_auth import bearer, sign_in
 
 pytestmark = [pytest.mark.integration, pytest.mark.security]
@@ -121,6 +123,37 @@ async def test_patch_rejects_a_future_date_of_birth(
         ME_URL, headers=bearer(token), json={"date_of_birth": "2099-01-01"}
     )
     assert response.status_code == 422
+
+
+async def test_patch_rejects_someone_under_eighteen(
+    app_client: AsyncClient, clean_db: None
+) -> None:
+    token = await token_for(app_client, "fb_minor")
+    this_year = dt.datetime.now(tz=dt.UTC).year
+
+    refused = await app_client.patch(
+        ME_URL, headers=bearer(token), json={"date_of_birth": f"{this_year - 16}-01-01"}
+    )
+    assert refused.status_code == 422
+    assert (await app_client.get(ME_URL, headers=bearer(token))).json()["date_of_birth"] is None
+
+    accepted = await app_client.patch(
+        ME_URL, headers=bearer(token), json={"date_of_birth": "1990-05-17"}
+    )
+    assert accepted.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("born", "age"),
+    [
+        (dt.date(2008, 12, 27), 18),
+        (dt.date(2008, 12, 28), 17),
+        (dt.date(2008, 2, 29), 18),
+        (dt.date(2026, 12, 28), -1),
+    ],
+)
+def test_age_changes_on_the_birthday(born: dt.date, age: int) -> None:
+    assert age_on(dt.date(2026, 12, 27), born) == age
 
 
 async def test_one_user_cannot_read_anothers_profile(

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { MINIMUM_AGE, ageOn } from "@/lib/age";
+
 /**
  * The registration gate, ported from `showNewUserGate()` in the legacy client.
  *
@@ -84,6 +86,20 @@ const primaryButton: React.CSSProperties = {
   marginTop: 14,
 };
 
+/** In a new tab, so that a half-filled form is still there afterwards. */
+function LegalLink({ to, children }: { to: string; children: string }) {
+  return (
+    <a
+      href={`/legal#${to}`}
+      target="_blank"
+      rel="noreferrer"
+      style={{ color: GOLD, textDecoration: "underline" }}
+    >
+      {children}
+    </a>
+  );
+}
+
 export const DEV_UID_KEY = "bella.dev-uid";
 
 function devUid(): string {
@@ -119,6 +135,7 @@ export function Gate({
   const [dd, setDd] = useState("");
   const [mm, setMm] = useState("");
   const [yyyy, setYyyy] = useState("");
+  const [agreed, setAgreed] = useState(false);
 
   const [otp, setOtp] = useState("");
   const [otpVisible, setOtpVisible] = useState(false);
@@ -149,19 +166,16 @@ export function Gate({
     if (mobile.length !== country.digits) {
       return setStepError(`A ${country.name} number is ${country.digits} digits.`);
     }
-    const day = Number(dd);
-    const month = Number(mm);
-    const year = Number(yyyy);
-    if (
-      !day ||
-      !month ||
-      !year ||
-      day > 31 ||
-      month > 12 ||
-      year > new Date().getFullYear()
-    ) {
+    const age = ageOn(new Date(), Number(yyyy), Number(mm), Number(dd));
+    if (age === null || age < 0 || age > 120) {
       return setStepError("Please enter a valid date of birth.");
     }
+    if (age < MINIMUM_AGE) {
+      return setStepError(
+        `Bella is only for people aged ${MINIMUM_AGE} or over, so you cannot sign up.`,
+      );
+    }
+    if (!agreed) return setStepError("Please tick the box to agree before continuing.");
     setStepError("");
     setStep(3);
   }
@@ -195,8 +209,6 @@ export function Gate({
         backdropFilter: "blur(16px)",
         WebkitBackdropFilter: "blur(16px)",
         display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
         zIndex: 150,
         overflowY: "auto",
         padding: 20,
@@ -209,6 +221,8 @@ export function Gate({
           borderRadius: 24,
           width: 420,
           maxWidth: "95vw",
+          // Centred when it fits. When it does not, the top can still be scrolled to.
+          margin: "auto",
           boxShadow: "0 24px 80px rgba(0,0,0,0.4)",
           border: "1px solid rgba(212,175,55,0.3)",
           overflow: "hidden",
@@ -322,13 +336,20 @@ export function Gate({
             </div>
             <div
               style={{
-                fontSize: 10,
-                color: "rgba(245,230,200,0.3)",
+                fontSize: 11.5,
+                color: "rgba(245,230,200,0.72)",
                 textAlign: "center",
                 marginTop: 16,
+                lineHeight: 1.75,
               }}
             >
-              🔒 Your data is private and secure
+              Bella is only for people aged {MINIMUM_AGE} or over.
+              <br />
+              Continuing shares your name and email with Bella, so she can recognise you.
+              <br />
+              <LegalLink to="privacy">Privacy Notice</LegalLink>
+              {" · "}
+              <LegalLink to="terms">Terms of Use</LegalLink>
             </div>
           </div>
         )}
@@ -641,6 +662,38 @@ export function Gate({
               </div>
             </div>
 
+            {/* Never ticked in advance: that would not be consent. */}
+            <label
+              style={{
+                display: "flex",
+                gap: 10,
+                alignItems: "flex-start",
+                padding: "12px 13px",
+                marginTop: 14,
+                border: "1px solid rgba(212,175,55,0.35)",
+                borderRadius: 12,
+                background: "rgba(212,175,55,0.06)",
+                fontSize: 12,
+                color: "rgba(245,230,200,0.85)",
+                lineHeight: 1.65,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(event) => setAgreed(event.target.checked)}
+                style={{ width: 18, height: 18, flexShrink: 0, accentColor: GOLD }}
+              />
+              <span>
+                I agree that Bella may store these details and our conversations, so she
+                can recognise me and remember what we talk about. I can ask for all of it
+                to be deleted at any time. I have read the{" "}
+                <LegalLink to="privacy">Privacy Notice</LegalLink> and the{" "}
+                <LegalLink to="terms">Terms of Use</LegalLink>.
+              </span>
+            </label>
+
             <div
               style={{ fontSize: 11, color: "#ff6b6b", minHeight: 16, marginTop: 8 }}
               role="alert"
@@ -660,7 +713,7 @@ export function Gate({
                 marginTop: 10,
               }}
             >
-              * All fields are required · 🔒 Private &amp; secure
+              * All fields are required
             </div>
           </div>
         )}

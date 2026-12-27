@@ -131,6 +131,9 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
       );
       const next = { token: response.access_token, user: response.user };
 
+      // Before anything about the person is stored, and nobody gets in without it.
+      await api.acceptLegal(next.token);
+
       // The gate collected more than a token can carry. Persisting it here means the
       // first greeting already uses the right name.
       const profile = await api.updateProfile(next.token, {
@@ -149,6 +152,14 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
       setSigningIn(false);
     }
   }, []);
+
+  // Bella tells the time by the zone in the profile. Sent on every visit, because another
+  // device may have set it to somewhere else since the last one.
+  useEffect(() => {
+    if (!session) return;
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    api.updateProfile(session.token, { timezone: timeZone }).catch(() => undefined);
+  }, [session]);
 
   /** The client has already tried to renew the session, so a 401 means sign in again. */
   const handle = useCallback(

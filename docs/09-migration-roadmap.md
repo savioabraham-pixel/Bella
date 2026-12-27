@@ -116,6 +116,14 @@ input works in Safari.
 `index.html` stays deployed at a legacy path for two weeks with a banner. Roll back = flip the
 flag.
 
+**Installing it anywhere.** Before the cutover, one guided script should set Bella up on a laptop or
+a server: check for Docker, ask for the settings, create the secrets, start everything and check
+that it answers.
+
+**Before `beta` is merged into `main`.** `main` is the live site, and GitHub Pages can only serve
+static files, so it cannot run the new app. The new app has to be running on a server, and the
+address people use has to point there, before the merge replaces `index.html`.
+
 **Exit:** every family member has completed a session on the new app; the eval suite shows no
 persona regression; zero P1 bugs for 7 days.
 

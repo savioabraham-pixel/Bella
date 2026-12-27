@@ -142,6 +142,17 @@ without a multi-region database.
 
 ---
 
+**ADR-015 — Adults only**
+
+Google's Gemini API terms (effective 23 March 2026) require users to be 18 or over, and do not
+allow a service that people under 18 are likely to use. They make no exception for family use. The
+old app has refused under-18s since November 2026, and the new one does the same.
+*Cost:* the children in the family cannot have their own Bella.
+*Reconsider if:* another provider, whose terms allow children, writes every reply. Guardian consent
+would then have to be built.
+
+---
+
 ## Open questions for the owner
 
 1. **Who owns this going forward?** The stack in [03](03-tech-stack.md) assumes at least one

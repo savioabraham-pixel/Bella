@@ -10,6 +10,8 @@
  * the alternative is putting a bearer token in a query string, where it lands in logs.
  */
 
+import { LEGAL_VERSION } from "@/lib/legal";
+
 /**
  * Where the API lives.
  *
@@ -297,6 +299,16 @@ export const api = {
         method: "POST",
       });
       await end(session.access_token);
+    }
+  },
+
+  /** One tick at sign-up agrees to both documents. The API keeps a record of each. */
+  async acceptLegal(token: string): Promise<void> {
+    for (const kind of ["privacy", "terms"]) {
+      await request("/me/consents", token, {
+        method: "POST",
+        body: JSON.stringify({ kind, version: LEGAL_VERSION, granted: true }),
+      });
     }
   },
 

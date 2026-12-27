@@ -44,6 +44,13 @@ _assert_matches_database("ConsentKind", ConsentKind, CONSENT_KINDS)
 
 Name = Annotated[str, Field(min_length=1, max_length=200)]
 
+# Google's Gemini terms do not allow a service that is open to anyone younger.
+MINIMUM_AGE = 18
+
+
+def age_on(today: dt.date, born: dt.date) -> int:
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
 
 def _validate_timezone(value: str | None) -> str | None:
     """IANA zones only.
@@ -107,9 +114,11 @@ class ProfileUpdate(BaseModel):
 
     @field_validator("date_of_birth")
     @classmethod
-    def _not_in_the_future(cls, value: dt.date | None) -> dt.date | None:
-        if value is not None and value > dt.datetime.now(tz=dt.UTC).date():
-            raise ValueError("date of birth cannot be in the future")
+    def _old_enough(cls, value: dt.date | None) -> dt.date | None:
+        # The date furthest ahead on Earth, so nobody is turned away on their birthday.
+        today = (dt.datetime.now(tz=dt.UTC) + dt.timedelta(hours=14)).date()
+        if value is not None and age_on(today, value) < MINIMUM_AGE:
+            raise ValueError(f"Bella is only for people aged {MINIMUM_AGE} or over")
         return value
 
 

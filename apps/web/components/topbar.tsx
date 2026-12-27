@@ -8,8 +8,8 @@ import type { AuthenticatedUser } from "@/lib/client";
  * The topbar dashboard, ported from the legacy markup.
  *
  * The clock and date are computed here and are genuinely live — the legacy version did
- * the same, but derived its UTC offset by hand and got DST wrong twice a year. This uses
- * the user's IANA zone through `Intl`, which does not.
+ * the same, but derived its UTC offset by hand and got DST wrong twice a year. `Intl` uses
+ * the browser's own zone, which does not.
  *
  * Location, Food For Thought and Convert are drawn because the layout is theirs, and are
  * inert because their endpoints (`/tools/geocode`, `/tools/fx`) arrive in Phase 5.
@@ -40,13 +40,11 @@ export function Topbar({
     return () => clearInterval(timer);
   }, []);
 
-  const zone = user.timezone || "Asia/Kolkata";
   const date = now
     ? new Intl.DateTimeFormat("en-GB", {
         weekday: "short",
         day: "numeric",
         month: "short",
-        timeZone: zone,
       }).format(now)
     : "—";
   const time = now
@@ -54,9 +52,12 @@ export function Topbar({
         hour: "2-digit",
         minute: "2-digit",
         hour12: !clock24,
-        timeZone: zone,
       }).format(now)
     : "—";
+  // "India Time" and the like. The zone's own name is no label: Chrome says Asia/Calcutta.
+  const zone = new Intl.DateTimeFormat("en-GB", { timeZoneName: "shortGeneric" })
+    .formatToParts(now ?? undefined)
+    .find((part) => part.type === "timeZoneName")?.value;
 
   return (
     <div className="chat-topbar" id="chat-topbar">
@@ -117,7 +118,7 @@ export function Topbar({
           <span className="tb-secondary" style={{ marginLeft: 4 }}>
             {time}
           </span>
-          <span className="tb-tz-label">{zone.split("/").pop()}</span>
+          <span className="tb-tz-label">{now && zone}</span>
         </div>
       </div>
 
