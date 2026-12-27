@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FocusEvent, type FormEvent } from "react";
 
 import { MINIMUM_AGE, ageOn } from "@/lib/age";
 import { prepareGoogle, type FirebaseSettings } from "@/lib/google";
 import type { Identity } from "@/lib/identity";
+import { fits, isFull, isName, type DatePart } from "@/lib/signup";
 import { Seal } from "@/components/seal";
 
 /**
@@ -17,6 +18,9 @@ import { Seal } from "@/components/seal";
  */
 
 const DEV_CODE = "123456";
+const CODE_PROBLEM = `That code is not right. The test code is ${DEV_CODE}.`;
+/** The API stores first and last name as one, of at most 200 characters. */
+const NAME_LENGTH = 80;
 
 const COUNTRIES = [
   { name: "India", code: "+91", digits: 10 },
@@ -46,9 +50,9 @@ const EMPTY = {
   gender: "",
   country: "India",
   mobile: "",
-  day: "",
-  month: "",
-  year: "",
+  birthDay: "",
+  birthMonth: "",
+  birthYear: "",
   agreed: false,
   code: "",
 };
@@ -56,13 +60,17 @@ type Form = typeof EMPTY;
 /** By the id of the field to go back to. */
 type Errors = Partial<Record<keyof Form, string>>;
 
+const nameProblem = (name: string, whenMissing: string) => {
+  if (!name.trim()) return whenMissing;
+  if (!isName(name)) return "Use letters, spaces, hyphens and apostrophes only";
+};
+
 function problemsWith(form: Form, asksMobile: boolean): Errors {
-  const errors: Errors = {};
-  if (!form.firstName.trim()) errors.firstName = "Enter your first name";
-  if (!form.lastName.trim()) errors.lastName = "Enter your last name";
-  if (!form.preferredName.trim()) {
-    errors.preferredName = "Enter the name Bella should use";
-  }
+  const errors: Errors = {
+    firstName: nameProblem(form.firstName, "Enter your first name"),
+    lastName: nameProblem(form.lastName, "Enter your last name"),
+    preferredName: nameProblem(form.preferredName, "Enter the name Bella should use"),
+  };
   if (!form.gender) errors.gender = "Choose an option";
 
   const { digits } = countryOf(form);
@@ -70,11 +78,16 @@ function problemsWith(form: Form, asksMobile: boolean): Errors {
     errors.mobile = `A number in ${form.country} has ${digits} digits`;
   }
 
-  const age = ageOn(new Date(), Number(form.year), Number(form.month), Number(form.day));
+  const age = ageOn(
+    new Date(),
+    Number(form.birthYear),
+    Number(form.birthMonth),
+    Number(form.birthDay),
+  );
   if (age === null || age < 0 || age > 120) {
-    errors.day = "Enter a real date, such as 17 5 1990";
+    errors.birthDay = "Enter a real date, such as 17 5 1990";
   } else if (age < MINIMUM_AGE) {
-    errors.day = `Bella is only for people aged ${MINIMUM_AGE} or over, so you cannot sign up`;
+    errors.birthDay = `Bella is only for people aged ${MINIMUM_AGE} or over, so you cannot sign up`;
   }
 
   if (!form.agreed) errors.agreed = "Tick the box to agree before you continue";
@@ -149,7 +162,8 @@ export function Gate({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [form, setForm] = useState(EMPTY);
-  const [errors, setErrors] = useState<Errors>({});
+  /** The fields that were left or sent off. Nobody is corrected while still typing. */
+  const [checked, setChecked] = useState<(keyof Form)[]>([]);
 
   const steps = firebase ? 2 : 3;
 
@@ -157,11 +171,13 @@ export function Gate({
     if (firebase) void prepareGoogle(firebase);
   }, [firebase]);
 
-  // Straight to the first thing that needs fixing.
-  useEffect(() => {
-    const [first] = Object.keys(errors);
-    if (first) document.getElementById(first)?.focus();
-  }, [errors]);
+  // Worked out anew on every key, so a message goes as soon as its field is right.
+  const problems: Errors =
+    step === 3
+      ? { code: form.code === DEV_CODE ? undefined : CODE_PROBLEM }
+      : problemsWith(form, !firebase);
+  const errors: Errors = {};
+  for (const name of checked) errors[name] = problems[name];
 
   function change(patch: Partial<Form>) {
     setForm((current) => ({ ...current, ...patch }));
@@ -169,35 +185,50 @@ export function Gate({
 
   /** What every field shares: its value, and its problem in a way a screen reader finds. */
   function field(name: Exclude<keyof Form, "agreed">, digitsOnly = false) {
+    // The three boxes of the date have one problem between them.
+    const problem = name.startsWith("birth") ? "birthDay" : name;
     return {
       id: name,
       value: form[name],
-      "aria-invalid": Boolean(errors[name]),
-      "aria-describedby": errors[name] ? `${name}-problem` : undefined,
+      "aria-invalid": Boolean(errors[problem]),
+      "aria-describedby": errors[problem] ? `${problem}-problem` : undefined,
       onChange: (event: { target: { value: string } }) =>
         change({
           [name]: digitsOnly ? event.target.value.replace(/\D/g, "") : event.target.value,
         }),
+      onBlur: (event: FocusEvent<HTMLElement>) => {
+        // On the way to the next box of the same date, it is not finished yet.
+        const group = event.currentTarget.closest("fieldset");
+        if (form[name] && !group?.contains(event.relatedTarget)) {
+          setChecked((current) => [...current, problem]);
+        }
+      },
     };
   }
 
-  function submitProfile(event: FormEvent) {
-    event.preventDefault();
-    const found = problemsWith(form, !firebase);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-    if (firebase) finish();
-    else setStep(3);
+  /** A box of the date takes no digit that cannot be right, and hands on when it is full. */
+  function datePart(name: DatePart, next?: DatePart) {
+    return {
+      ...field(name),
+      onFocus: (event: FocusEvent<HTMLInputElement>) => event.target.select(),
+      onChange: (event: { target: { value: string } }) => {
+        const { value } = event.target;
+        if (!fits(name, value)) return;
+        change({ [name]: value });
+        const typed = value.length > form[name].length;
+        if (next && typed && isFull(name, value)) document.getElementById(next)?.focus();
+      },
+    };
   }
 
-  function submitCode(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (form.code !== DEV_CODE) {
-      setErrors({ code: `That code is not right. The test code is ${DEV_CODE}.` });
-      return;
-    }
-    setErrors({});
-    finish();
+    const wrong = (Object.keys(problems) as (keyof Form)[]).filter((n) => problems[n]);
+    setChecked(wrong);
+    // Straight to the first thing that needs fixing.
+    if (wrong[0]) document.getElementById(wrong[0])?.focus();
+    else if (firebase || step === 3) finish();
+    else setStep(3);
   }
 
   function finish() {
@@ -210,9 +241,9 @@ export function Gate({
       gender: form.gender,
       phone: firebase ? undefined : `${countryOf(form).code}${form.mobile}`,
       dateOfBirth: [
-        form.year,
-        form.month.padStart(2, "0"),
-        form.day.padStart(2, "0"),
+        form.birthYear,
+        form.birthMonth.padStart(2, "0"),
+        form.birthDay.padStart(2, "0"),
       ].join("-"),
     });
   }
@@ -296,7 +327,7 @@ export function Gate({
 
         {step === 2 && (
           <Step number={2} of={steps} title="Tell Bella who you are">
-            <form noValidate onSubmit={submitProfile} className="flex flex-col gap-5">
+            <form noValidate onSubmit={submit} className="flex flex-col gap-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="firstName" className={label}>
@@ -307,6 +338,7 @@ export function Gate({
                     autoFocus
                     className="field"
                     autoComplete="given-name"
+                    maxLength={NAME_LENGTH}
                   />
                   <Problem id="firstName">{errors.firstName}</Problem>
                 </div>
@@ -318,6 +350,7 @@ export function Gate({
                     {...field("lastName")}
                     className="field"
                     autoComplete="family-name"
+                    maxLength={NAME_LENGTH}
                   />
                   <Problem id="lastName">{errors.lastName}</Problem>
                 </div>
@@ -331,6 +364,7 @@ export function Gate({
                   {...field("preferredName")}
                   className="field"
                   autoComplete="nickname"
+                  maxLength={NAME_LENGTH}
                 />
                 <Problem id="preferredName">{errors.preferredName}</Problem>
               </div>
@@ -372,6 +406,7 @@ export function Gate({
                       className="field tabular-nums"
                       aria-label="Mobile number"
                       autoComplete="tel-national"
+                      maxLength={countryOf(form).digits}
                     />
                   </div>
                   <Problem id="mobile">{errors.mobile}</Problem>
@@ -383,26 +418,25 @@ export function Gate({
                 <div className="flex gap-3">
                   {(
                     [
-                      ["day", "Day", 2, "bday-day"],
-                      ["month", "Month", 2, "bday-month"],
-                      ["year", "Year", 4, "bday-year"],
+                      ["birthDay", "Day", "bday-day", "birthMonth"],
+                      ["birthMonth", "Month", "bday-month", "birthYear"],
+                      ["birthYear", "Year", "bday-year", undefined],
                     ] as const
-                  ).map(([name, text, length, autoComplete]) => (
-                    <div key={name} className={length === 4 ? "w-24" : "w-16"}>
+                  ).map(([name, text, autoComplete, next]) => (
+                    <div key={name} className={next ? "w-16" : "w-24"}>
                       <label htmlFor={name} className="mb-1 block text-sm text-ink-2">
                         {text}
                       </label>
                       <input
-                        {...field(name, true)}
+                        {...datePart(name, next)}
                         className="field tabular-nums"
                         inputMode="numeric"
-                        maxLength={length}
                         autoComplete={autoComplete}
                       />
                     </div>
                   ))}
                 </div>
-                <Problem id="day">{errors.day}</Problem>
+                <Problem id="birthDay">{errors.birthDay}</Problem>
               </fieldset>
 
               <div>
@@ -449,7 +483,7 @@ export function Gate({
 
         {step === 3 && (
           <Step number={3} of={steps} title="Check your mobile number">
-            <form noValidate onSubmit={submitCode} className="flex flex-col gap-5">
+            <form noValidate onSubmit={submit} className="flex flex-col gap-5">
               <div>
                 <label htmlFor="code" className={label}>
                   Code for {countryOf(form).code} {form.mobile}

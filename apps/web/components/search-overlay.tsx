@@ -81,6 +81,7 @@ export function SearchOverlay({
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search conversations"
           aria-label="Search conversations"
+          maxLength={200}
           className="h-14 flex-1 text-base outline-none placeholder:text-ink-3"
         />
         <button className="icon-btn" onClick={onClose} aria-label="Close search">

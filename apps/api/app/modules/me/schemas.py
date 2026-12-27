@@ -15,7 +15,7 @@ import uuid
 from typing import Annotated, Literal, get_args
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.db.models.identity import RELATION_KINDS
 from app.db.models.system import CONSENT_KINDS
@@ -43,9 +43,25 @@ _assert_matches_database("Relation", Relation, RELATION_KINDS)
 _assert_matches_database("ConsentKind", ConsentKind, CONSENT_KINDS)
 
 Name = Annotated[str, Field(min_length=1, max_length=200)]
+Gender = Literal["female", "male", "non_binary", "prefer_not"]
+
+# A name in any script: letters and their marks, and what may stand between them. The escapes are
+# the invisible joiners that Hindi and Marathi spelling needs, and the curly apostrophe. A name
+# also goes into the prompt, where a line break or a bracket could pass for an instruction. The
+# page has the same rule in `lib/signup.ts`.
+_BETWEEN = r"\p{M}\x{200c}\x{200d}\x{2019} .'-"
+PersonName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        max_length=200,
+        pattern=rf"^[{_BETWEEN}]*\p{{L}}[\p{{L}}{_BETWEEN}]*$",
+    ),
+]
 
 # Google's Gemini terms do not allow a service that is open to anyone younger.
 MINIMUM_AGE = 18
+MAXIMUM_AGE = 120
 
 
 def age_on(today: dt.date, born: dt.date) -> int:
@@ -100,11 +116,11 @@ class ProfileResponse(BaseModel):
 class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    full_name: Name | None = None
-    preferred_name: Name | None = None
+    full_name: PersonName | None = None
+    preferred_name: Annotated[PersonName, Field(max_length=100)] | None = None
     pronunciation: Annotated[str, Field(max_length=200)] | None = None
     pronouns: Annotated[str, Field(max_length=50)] | None = None
-    gender: Annotated[str, Field(max_length=50)] | None = None
+    gender: Gender | None = None
     date_of_birth: dt.date | None = None
     bio: Annotated[str, Field(max_length=10_000)] | None = None
     locale: Annotated[str, Field(pattern=r"^[a-z]{2}(-[A-Z]{2})?$")] | None = None
@@ -114,11 +130,16 @@ class ProfileUpdate(BaseModel):
 
     @field_validator("date_of_birth")
     @classmethod
-    def _old_enough(cls, value: dt.date | None) -> dt.date | None:
+    def _plausible_age(cls, value: dt.date | None) -> dt.date | None:
         # The date furthest ahead on Earth, so nobody is turned away on their birthday.
         today = (dt.datetime.now(tz=dt.UTC) + dt.timedelta(hours=14)).date()
-        if value is not None and age_on(today, value) < MINIMUM_AGE:
+        if value is None:
+            return None
+        age = age_on(today, value)
+        if age < MINIMUM_AGE:
             raise ValueError(f"Bella is only for people aged {MINIMUM_AGE} or over")
+        if age > MAXIMUM_AGE:
+            raise ValueError("That is not a real date of birth")
         return value
 
 
