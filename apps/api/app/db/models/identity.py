@@ -149,6 +149,11 @@ class Profile(Base, TimestampMixin):
 
     user: Mapped[User] = relationship(back_populates="profile")
 
+    @property
+    def onboarding_complete(self) -> bool:
+        """The name alone is not enough: Google sends one before the age has been asked."""
+        return bool(self.preferred_name and self.date_of_birth)
+
 
 class Relationship(Base, UUIDPrimaryKeyMixin):
     """People Bella may ask about — replaces the hardcoded FOLLOWUP map."""

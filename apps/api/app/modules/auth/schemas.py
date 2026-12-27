@@ -16,6 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field
 class SessionRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=4096)
     device_name: str | None = Field(default=None, max_length=200)
+    # False asks only whether this person has an account. Nothing is stored about somebody
+    # who has not yet agreed to it.
+    create: bool = True
 
 
 class AuthenticatedUser(BaseModel):

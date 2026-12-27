@@ -248,7 +248,7 @@ async function requestAll<T>(path: string, token: string): Promise<{ items: T[] 
  * environment `AUTH_PROVIDER=firebase` and settings refuse to start otherwise, so this
  * path cannot be used to impersonate anyone anywhere real.
  */
-function developmentIdToken(uid: string, name: string, phone?: string): string {
+function developmentIdToken(uid: string, name?: string, phone?: string): string {
   const encode = (value: object) =>
     btoa(JSON.stringify(value))
       .replace(/\+/g, "-")
@@ -273,10 +273,43 @@ function developmentIdToken(uid: string, name: string, phone?: string): string {
   ].join(".");
 }
 
+const LEGAL_KINDS = ["privacy", "terms"];
+
 /** The latest message sent, until the server has accepted it. */
 let unanswered: { key: string; id: string } | null = null;
 
 export const api = {
+  /**
+   * The session of somebody who has signed up before. Null means they still have to.
+   *
+   * shortcut: whoever has not agreed to the newest legal text fills in the whole form
+   * again; ask only for the tick once there are people to ask.
+   */
+  async signInAgain(uid: string): Promise<SessionResponse | null> {
+    try {
+      const session = await request<SessionResponse>("/auth/session", null, {
+        method: "POST",
+        body: JSON.stringify({
+          id_token: developmentIdToken(uid),
+          device_name: "Browser",
+          create: false,
+        }),
+      });
+      if (!session.user.onboarding_complete) return null;
+
+      const { items } = await request<{
+        items: { kind: string; version: string; granted: boolean }[];
+      }>("/me/consents", session.access_token);
+      const agreed = LEGAL_KINDS.every((kind) =>
+        items.some((c) => c.kind === kind && c.granted && c.version === LEGAL_VERSION),
+      );
+      return agreed ? session : null;
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.code === "account_not_found") return null;
+      throw caught;
+    }
+  },
+
   signIn(uid: string, name: string, phone?: string): Promise<SessionResponse> {
     return request<SessionResponse>("/auth/session", null, {
       method: "POST",
@@ -304,7 +337,7 @@ export const api = {
 
   /** One tick at sign-up agrees to both documents. The API keeps a record of each. */
   async acceptLegal(token: string): Promise<void> {
-    for (const kind of ["privacy", "terms"]) {
+    for (const kind of LEGAL_KINDS) {
       await request("/me/consents", token, {
         method: "POST",
         body: JSON.stringify({ kind, version: LEGAL_VERSION, granted: true }),

@@ -30,7 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.errors import ConflictError, ForbiddenError, UnauthorizedError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.logging import get_logger, request_id_ctx
 from app.core.redis import get_redis
 from app.core.security import (
@@ -270,9 +270,7 @@ async def _build_response(
             role=user.role,
             locale=user.locale,
             timezone=user.timezone,
-            # Onboarding is complete once Bella knows what to call you — the one thing the
-            # legacy registration flow actually collected before it could greet anyone.
-            onboarding_complete=bool(profile and profile.preferred_name),
+            onboarding_complete=bool(profile and profile.onboarding_complete),
         ),
         flags=await _load_flags(db, user.id),
     )
@@ -283,6 +281,7 @@ async def establish_session(
     settings: Settings,
     claims: IdentityClaims,
     *,
+    create: bool,
     device_name: str | None,
     user_agent: str | None,
     ip: str | None,
@@ -295,6 +294,9 @@ async def establish_session(
         # Deliberately specific: a suspended person needs to know why they cannot get in,
         # and the account provably exists to them already.
         raise ForbiddenError("This account is not currently active.", code="account_inactive")
+
+    if existing is None and not create:
+        raise NotFoundError("There is no account for this sign-in yet.", code="account_not_found")
 
     user_id = existing[0] if existing else uuid.uuid4()
     is_new = existing is None

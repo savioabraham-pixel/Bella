@@ -2676,6 +2676,11 @@
               }
             ],
             "title": "Device Name"
+          },
+          "create": {
+            "type": "boolean",
+            "title": "Create",
+            "default": true
           }
         },
         "type": "object",

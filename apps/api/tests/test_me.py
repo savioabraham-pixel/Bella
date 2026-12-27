@@ -41,7 +41,7 @@ async def test_read_profile(app_client: AsyncClient, clean_db: None) -> None:
     assert body["email"] == "me@example.test"
     assert body["timezone"] == "Asia/Kolkata"
     assert body["role"] == "member"
-    assert body["onboarding_complete"] is True
+    assert body["onboarding_complete"] is False
 
 
 async def test_profile_requires_authentication(app_client: AsyncClient) -> None:
@@ -128,19 +128,23 @@ async def test_patch_rejects_a_future_date_of_birth(
 async def test_patch_rejects_someone_under_eighteen(
     app_client: AsyncClient, clean_db: None
 ) -> None:
-    token = await token_for(app_client, "fb_minor")
+    token = await token_for(app_client, "fb_minor", name="Asha")
     this_year = dt.datetime.now(tz=dt.UTC).year
 
     refused = await app_client.patch(
         ME_URL, headers=bearer(token), json={"date_of_birth": f"{this_year - 16}-01-01"}
     )
     assert refused.status_code == 422
-    assert (await app_client.get(ME_URL, headers=bearer(token))).json()["date_of_birth"] is None
+    refused_profile = (await app_client.get(ME_URL, headers=bearer(token))).json()
+    assert refused_profile["date_of_birth"] is None
 
     accepted = await app_client.patch(
         ME_URL, headers=bearer(token), json={"date_of_birth": "1990-05-17"}
     )
     assert accepted.status_code == 200
+    # The page lets a returning person in on this, so it must wait for the age.
+    assert refused_profile["onboarding_complete"] is False
+    assert accepted.json()["onboarding_complete"] is True
 
 
 @pytest.mark.parametrize(

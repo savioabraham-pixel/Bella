@@ -83,6 +83,46 @@ describe("agreeing to the privacy notice and the terms", () => {
   });
 });
 
+describe("coming back", () => {
+  const agreed = ["privacy", "terms"].map((kind) => ({
+    kind,
+    version: LEGAL_VERSION,
+    granted: true,
+  }));
+  const serve = (session: Response, consents: object[] = agreed) =>
+    fetchMock.mockImplementation(async (url) =>
+      url.endsWith("/auth/session") ? session : json({ items: consents }),
+    );
+  const account = (onboarding_complete: boolean) =>
+    json({ access_token: tokenFor("ann", 1), user: { id: "ann", onboarding_complete } });
+
+  it("goes straight in, and never creates an account by asking", async () => {
+    serve(account(true));
+
+    expect((await api.signInAgain("ann"))?.user.id).toBe("ann");
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(init?.body as string)).toMatchObject({ create: false });
+  });
+
+  it.each([
+    ["nobody knows them", json({ error: { code: "account_not_found" } }, 404), agreed],
+    ["they never finished the form", account(false), agreed],
+    ["they have not agreed to the terms", account(true), agreed.slice(0, 1)],
+    ["the text is newer", account(true), agreed.map((c) => ({ ...c, version: "old" }))],
+    ["they withdrew", account(true), agreed.map((c) => ({ ...c, granted: false }))],
+  ])("shows the form when %s", async (_why, session, consents) => {
+    serve(session, consents);
+
+    expect(await api.signInAgain("ann")).toBeNull();
+  });
+
+  it("does not take a broken server for a new person", async () => {
+    serve(json({}, 500));
+
+    await expect(api.signInAgain("ann")).rejects.toThrow();
+  });
+});
+
 describe("an expired access token", () => {
   const old = tokenFor("ann", 1);
   const fresh = tokenFor("ann", 2);

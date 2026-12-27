@@ -11,7 +11,7 @@ import { Seal } from "@/components/seal";
  *
  * Two honest differences while Firebase is not yet wired (Phase 6):
  *   - the Google button mints a development identity that is stable per browser, so a
- *     returning visitor lands on the same account;
+ *     returning visitor lands on the same account, and skips the form;
  *   - the code step accepts `123456`.
  * Everything the form collects is real and is persisted through `PATCH /me`.
  */
@@ -139,10 +139,13 @@ function Step({
 }
 
 export function Gate({
+  onSignIn,
   onComplete,
   busy,
   error,
 }: {
+  /** Resolves to true for somebody who still has to sign up. */
+  onSignIn: (uid: string) => Promise<boolean>;
   onComplete: (registration: Registration) => void;
   busy: boolean;
   error: string | null;
@@ -206,6 +209,11 @@ export function Gate({
   }
 
   const label = "mb-1.5 block text-sm font-medium";
+  const failure = error && (
+    <p role="alert" className="mt-3 text-sm text-danger">
+      {error}
+    </p>
+  );
 
   return (
     <div className="grid min-h-dvh max-lg:grid-rows-[auto_1fr] lg:grid-cols-[2fr_3fr]">
@@ -229,9 +237,11 @@ export function Gate({
           <Step number={1} title="Sign in or create your account">
             <button
               className="btn btn-plain w-full"
-              onClick={() => {
-                setUid(devUid());
-                setStep(2);
+              disabled={busy}
+              onClick={async () => {
+                const id = devUid();
+                setUid(id);
+                if (await onSignIn(id)) setStep(2);
               }}
             >
               <svg aria-hidden width="18" height="18" viewBox="0 0 24 24">
@@ -252,8 +262,13 @@ export function Gate({
                   d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                 />
               </svg>
-              Continue with Google
+              {busy ? "One moment…" : "Continue with Google"}
             </button>
+            {failure}
+            <p className="mt-4 text-sm text-ink-2">
+              Google is not connected while Bella is being built. This button makes a test
+              account that belongs to this browser.
+            </p>
             <p className="mt-6 text-sm text-ink-2">
               Continuing shares your name and email with Bella, so she can recognise you.
               Bella is only for people aged {MINIMUM_AGE} or over.
@@ -423,11 +438,7 @@ export function Gate({
                   No message is sent while Bella is being built. Use {DEV_CODE}.
                 </p>
               </div>
-              {error && (
-                <p role="alert" className="text-sm text-danger">
-                  {error}
-                </p>
-              )}
+              {failure}
               <button className="btn btn-primary" disabled={busy}>
                 {busy ? "One moment…" : "Start talking to Bella"}
               </button>

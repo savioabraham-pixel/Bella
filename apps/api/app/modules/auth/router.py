@@ -79,6 +79,7 @@ async def create_session(
     result, refresh_token = await service.establish_session(
         settings,
         claims,
+        create=body.create,
         device_name=body.device_name,
         user_agent=_user_agent(request),
         ip=ip,

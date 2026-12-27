@@ -82,7 +82,7 @@ def _to_profile_response(user: User, profile: Profile) -> ProfileResponse:
         date_of_birth=profile.date_of_birth,
         bio=profile.bio,
         group_name=profile.group_name,
-        onboarding_complete=bool(profile.preferred_name),
+        onboarding_complete=profile.onboarding_complete,
     )
 
 

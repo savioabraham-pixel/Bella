@@ -103,7 +103,8 @@ async def test_first_sign_in_provisions_a_user(
     assert body["user"]["display_id"].startswith("BE-")
     assert body["user"]["preferred_name"] == "Savio"
     assert body["user"]["role"] == "member"
-    assert body["user"]["onboarding_complete"] is True
+    # Google gave a name, but nobody has asked for the age yet.
+    assert body["user"]["onboarding_complete"] is False
 
     # The profile and quota rows are created in the same transaction, not lazily later.
     user_id = uuid.UUID(body["user"]["id"])
@@ -125,6 +126,22 @@ async def test_sign_in_without_a_name_leaves_onboarding_incomplete(
     body = (await sign_in(app_client, "fb_nameless")).json()
     assert body["user"]["preferred_name"] is None
     assert body["user"]["onboarding_complete"] is False
+
+
+async def test_asking_for_an_account_does_not_create_one(
+    app_client: AsyncClient, clean_db: None, admin_conn: AsyncConnection
+) -> None:
+    question = {"id_token": make_id_token("fb_asked", email="asked@example.test"), "create": False}
+
+    unknown = await app_client.post(SESSION_URL, json=question)
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]["code"] == "account_not_found"
+    assert (await admin_conn.execute(text("SELECT count(*) FROM users"))).scalar_one() == 0
+
+    created = (await sign_in(app_client, "fb_asked", email="asked@example.test")).json()
+    known = await app_client.post(SESSION_URL, json=question)
+    assert known.status_code == 200
+    assert known.json()["user"]["id"] == created["user"]["id"]
 
 
 async def test_second_sign_in_reuses_the_same_user(app_client: AsyncClient, clean_db: None) -> None:

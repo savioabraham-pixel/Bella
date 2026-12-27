@@ -117,38 +117,64 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     signOut();
   }, [signOut]);
 
-  const register = useCallback(async (registration: Registration) => {
-    setSigningIn(true);
-    setAuthError(null);
-    try {
-      const response = await api.signIn(
-        registration.uid,
-        registration.preferredName,
-        registration.phone,
-      );
-      const next = { token: response.access_token, user: response.user };
-
-      // Before anything about the person is stored, and nobody gets in without it.
-      await api.acceptLegal(next.token);
-
-      // The gate collected more than a token can carry. Persisting it here means the
-      // first greeting already uses the right name.
-      const profile = await api.updateProfile(next.token, {
-        full_name: `${registration.firstName} ${registration.lastName}`,
-        preferred_name: registration.preferredName,
-        gender: registration.gender,
-        date_of_birth: registration.dateOfBirth,
-      });
-      next.user = { ...next.user, preferred_name: profile.preferred_name };
-
-      localStorage.setItem(SESSION_KEY, JSON.stringify(next));
-      setSession(next);
-    } catch (caught) {
-      setAuthError(caught instanceof Error ? caught.message : "Could not sign in.");
-    } finally {
-      setSigningIn(false);
-    }
+  const enter = useCallback((next: StoredSession) => {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    setSession(next);
   }, []);
+
+  /** Resolves to true for somebody who still has to sign up. */
+  const signIn = useCallback(
+    async (uid: string) => {
+      setSigningIn(true);
+      setAuthError(null);
+      try {
+        const known = await api.signInAgain(uid);
+        if (known) enter({ token: known.access_token, user: known.user });
+        return known === null;
+      } catch (caught) {
+        setAuthError(caught instanceof Error ? caught.message : "Could not sign in.");
+        return false;
+      } finally {
+        setSigningIn(false);
+      }
+    },
+    [enter],
+  );
+
+  const register = useCallback(
+    async (registration: Registration) => {
+      setSigningIn(true);
+      setAuthError(null);
+      try {
+        const response = await api.signIn(
+          registration.uid,
+          registration.preferredName,
+          registration.phone,
+        );
+        const next = { token: response.access_token, user: response.user };
+
+        // Before anything about the person is stored, and nobody gets in without it.
+        await api.acceptLegal(next.token);
+
+        // The gate collected more than a token can carry. Persisting it here means the
+        // first greeting already uses the right name.
+        const profile = await api.updateProfile(next.token, {
+          full_name: `${registration.firstName} ${registration.lastName}`,
+          preferred_name: registration.preferredName,
+          gender: registration.gender,
+          date_of_birth: registration.dateOfBirth,
+        });
+        next.user = { ...next.user, preferred_name: profile.preferred_name };
+
+        enter(next);
+      } catch (caught) {
+        setAuthError(caught instanceof Error ? caught.message : "Could not sign in.");
+      } finally {
+        setSigningIn(false);
+      }
+    },
+    [enter],
+  );
 
   // Bella tells the time by the zone in the profile. Sent on every visit, because another
   // device may have set it to somewhere else since the last one.
@@ -451,7 +477,10 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     );
   }
 
-  if (!session) return <Gate onComplete={register} busy={signingIn} error={authError} />;
+  if (!session)
+    return (
+      <Gate onSignIn={signIn} onComplete={register} busy={signingIn} error={authError} />
+    );
 
   const thread = threads.find(({ id }) => id === threadId);
 
