@@ -37,7 +37,7 @@ real, identifiable people who did not choose a threat model. That raises the bar
 - **Refresh:** opaque 256-bit token, SHA-256 hashed in `sessions`, HttpOnly + Secure +
   SameSite=Lax cookie, rotated on every use. Reuse detection revokes the entire token family.
 - **Step-up auth:** re-verify OTP for deleting an account, exporting data, changing the phone
-  number, or admin impersonation.
+  number, or admin impersonation. Not built yet: an open session is enough to delete or export.
 - **Firebase App Check** on the web app (reCAPTCHA Enterprise) so the API can reject tokens
   from non-app origins.
 - **Authorised domains** restricted to production and preview hosts only.
@@ -116,8 +116,8 @@ no consent record. That is the most serious compliance gap. Required:
 
 | Right | Implementation | SLA |
 |---|---|---|
-| Access / portability | `POST /privacy/export` → JSON + attachments ZIP | 7 days |
-| Erasure | `POST /privacy/delete` → 7-day grace, then hard delete + cascade + object purge; audit rows retained under legal basis with the subject pseudonymised | 30 days |
+| Access / portability | `GET /me/export`, which the web app saves as one HTML page with the raw records inside | Immediate |
+| Erasure | `DELETE /me` → hard delete + cascade; audit rows retained under legal basis, under an id that no longer belongs to anybody | Immediate |
 | Rectification | Edit any memory or profile field in-app | Immediate |
 | Restriction | Pause memory writes without deleting | Immediate |
 | Objection | Opt out of extraction, keeping only explicit "remember this" | Immediate |
@@ -125,6 +125,10 @@ no consent record. That is the most serious compliance gap. Required:
 Erasure must also cover: GCS objects, Redis keys, provider-side logs where the provider offers
 deletion, search indexes, and backups (documented as "purged at the next backup rotation, ≤35
 days" — this must be stated, not glossed).
+
+Two leftovers today. Replies already sent stay in Redis for up to 15 minutes. The sign-in record in
+Firebase (email address, name, photo link) stays until the owner removes it by hand, because the old
+app signs people in through the same Firebase project.
 
 ### Retention
 

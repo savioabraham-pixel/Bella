@@ -59,7 +59,7 @@ Bella will repeat your messages back to you. The replies come from a built-in te
 
 ## What works
 
-You can hold several conversations, and rename, delete, search or summarise them. Replies appear word by word. You can stop one or try the newest again, and a dropped connection picks up where it left off. Bella names each conversation herself and condenses the older part of a long one. Each person has a daily limit on model use.
+You can hold several conversations, and rename, delete, search or summarise them. Replies appear word by word. You can stop one or try the newest again, and a dropped connection picks up where it left off. Bella names each conversation herself and condenses the older part of a long one. Each person has a daily limit on model use. My Account, at the top right, has a download of everything Bella holds about you, and a button that deletes your account.
 
 The API can also store preferences and the people in your life, but there is no screen for them yet.
 

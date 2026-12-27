@@ -28,7 +28,7 @@ The new app has these by design:
 |---|---|---|---|
 | 1 | Google and phone sign-in, "Not you?", and changing a phone number before or after losing it | Google and "Not you?" are done, for Gmail addresses only. Phone numbers are not | 2, 6 |
 | 2 | Consent tick box, privacy notice, over-18 check | At sign-up, with a draft text that the owner still has to approve. People who are moved from the old app must be asked too | 2, 7 |
-| 3 | Deleting an account, and downloading your data | Database table only | 7 |
+| 3 | Deleting an account, and downloading your data | Done. The sign-in record in Firebase stays | 7 |
 | 4 | Moving existing accounts, conversations and memories out of the Google Sheet | Not started | 2, 4 |
 | 5 | English by default, and Bengali, Hindi or Marathi when the person writes it or picks it with a button | Bella answers in whatever language she is addressed in | 6 |
 | 6 | The person's own time zone | Done | 6 |

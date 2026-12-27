@@ -86,17 +86,25 @@ export default function LegalPage() {
         <Section title="How long">
           <p>
             Until you delete it. A conversation you delete is removed from Bella&apos;s
-            database at once and cannot be brought back.
+            database at once and cannot be brought back. When you delete your account, the
+            same happens to everything listed above.
+          </p>
+          <p className="mt-3">
+            Two things stay after that. A security log keeps when you signed in and when
+            the account was deleted, under a random number and with your internet address
+            as a scrambled code. Google&apos;s sign-in service keeps your email address,
+            your name and a link to your photo. Write to {contactLink} to have that
+            removed.
           </p>
         </Section>
 
         <Section title="Your rights">
           <p>
-            You can ask to see your data, get a copy, correct it or have all of it
-            deleted, and you can withdraw your consent. Bella has no button for this yet,
-            so write to {contactLink}. If you are not satisfied with the answer, you can
-            complain to the Data Protection Board of India or to the data protection
-            authority where you live.
+            My Account, at the top right, has buttons to download a copy of your data and
+            to delete your account, which also withdraws your consent. To have something
+            corrected, write to {contactLink}. If you are not satisfied with the answer,
+            you can complain to the Data Protection Board of India or to the data
+            protection authority where you live.
           </p>
         </Section>
 

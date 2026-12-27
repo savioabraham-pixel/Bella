@@ -11,11 +11,14 @@ endpoint that streams through the API is the thing that design deliberately avoi
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Request, Response, status
 
 from app.core.deps import ClientIp, CurrentUser, ScopedSession, SettingsDep
 from app.core.security import hash_ip
+from app.modules.auth.router import clear_refresh_cookie
+from app.modules.auth.service import delete_account as erase
 from app.modules.me import service
 from app.modules.me.schemas import (
     ConsentListResponse,
@@ -47,6 +50,21 @@ async def update_profile(
     patch: ProfileUpdate, db: ScopedSession, principal: CurrentUser
 ) -> ProfileResponse:
     return await service.update_profile(db, principal.user_id, patch)
+
+
+@router.delete(
+    "", status_code=status.HTTP_204_NO_CONTENT, summary="Erase the account and all its data"
+)
+async def delete_account(principal: CurrentUser, settings: SettingsDep) -> Response:
+    await erase(settings, user_id=principal.user_id)
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_refresh_cookie(response, settings)
+    return response
+
+
+@router.get("/export", summary="Everything held about the signed-in person, by table")
+async def export_data(db: ScopedSession, principal: CurrentUser) -> dict[str, list[dict[str, Any]]]:
+    return await service.export_data(db, principal.user_id)
 
 
 # ── preferences ───────────────────────────────────────────────────────────────

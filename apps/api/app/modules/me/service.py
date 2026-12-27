@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from typing import Any
 
-from sqlalchemy import func, select
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import LargeBinary, func, select
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
 from app.core.logging import get_logger
+from app.db.models import RLS_TABLES, Base
 from app.db.models.conversations import Thread
 from app.db.models.identity import Profile, Relationship, User, UserPreferences, UserQuota
 from app.db.models.memory import Memory
@@ -110,6 +114,31 @@ async def update_profile(
     await db.flush()
     logger.info("profile_updated", field_count=len(changes))
     return _to_profile_response(user, profile)
+
+
+# Hashes, search vectors and embeddings, which mean nothing outside Bella.
+_MACHINE_TYPES = (LargeBinary, TSVECTOR, Vector)
+
+
+async def export_data(db: AsyncSession, user_id: uuid.UUID) -> dict[str, list[dict[str, Any]]]:
+    """Every row held about somebody.
+
+    Taken from the list of user-owned tables rather than written out by hand, so that a new
+    table is part of the copy from its first day.
+
+    shortcut: built in memory; stream it once somebody has tens of thousands of messages.
+    """
+    owner = {"users": "id", "audit_log": "target_user_id"}
+    data: dict[str, list[dict[str, Any]]] = {}
+    for name in ("users", "audit_log", *RLS_TABLES):
+        table = Base.metadata.tables[name]
+        columns = [c for c in table.columns if not isinstance(c.type, _MACHINE_TYPES)]
+        rows = await db.execute(
+            select(*columns).where(table.c[owner.get(name, "user_id")] == user_id)
+        )
+        data[name] = [dict(row) for row in rows.mappings()]
+    logger.info("data_exported")
+    return data
 
 
 # ── preferences ───────────────────────────────────────────────────────────────

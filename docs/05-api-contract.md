@@ -69,12 +69,18 @@ With real Google sign-in, anything but a verified Gmail address gets a 403 `gmai
 | Method | Path | Purpose |
 |---|---|---|
 | GET/PATCH | `/me` | Read/update profile, preferred name, pronunciation, locale, timezone |
+| DELETE | `/me` | Erase the account and everything in it, at once. 204, and the session ends |
+| GET | `/me/export` | Everything held about the caller, as JSON with one list per table |
 | POST | `/me/avatar` | Presigned avatar upload |
 | GET/POST | `/me/relationships` | Family/friends Bella may ask about |
 | PATCH/DELETE | `/me/relationships/{id}` | |
 | GET/PATCH | `/me/preferences` | Theme, voice on/off, notifications, retention |
 | GET | `/me/quotas` | `{memories: {used, limit}, threads: {...}, storage: {...}}` |
 | GET/POST | `/me/consents` | Consent ledger |
+
+A name needs at least one letter, in any script, and may also contain spaces, full stops, hyphens
+and apostrophes. `gender` is `female`, `male`, `non_binary` or `prefer_not`. A date of birth has to
+give an age from 18 to 120. Anything else is a 422, and `details.fields` says which field it was.
 
 ## Threads & messages
 
@@ -181,12 +187,8 @@ Called by the model, not the client, but exposed for the converter UI:
 
 ## Privacy
 
-| Method | Path | Purpose |
-|---|---|---|
-| POST | `/privacy/export` | Queue a full export → signed ZIP when ready |
-| POST | `/privacy/delete` | Deletion request; returns `due_at` |
-| DELETE | `/privacy/delete` | Cancel within the grace window |
-| GET | `/privacy/requests` | Status of outstanding requests |
+Export and erasure are `GET /me/export` and `DELETE /me` above. Once people can upload files, the
+export has to become a queued job that ends in a signed ZIP.
 
 ## Admin (role ≥ admin, every call written to `audit_log`)
 

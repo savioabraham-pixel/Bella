@@ -46,7 +46,7 @@ def _set_refresh_cookie(response: Response, settings: Settings, token: str) -> N
     )
 
 
-def _clear_refresh_cookie(response: Response, settings: Settings) -> None:
+def clear_refresh_cookie(response: Response, settings: Settings) -> None:
     response.delete_cookie(
         key=settings.refresh_cookie_name,
         path=settings.refresh_cookie_path,
@@ -109,7 +109,7 @@ async def refresh_session(
         )
     except UnauthorizedError:
         # The cookie is spent either way — a stale one only produces confusing retries.
-        _clear_refresh_cookie(response, settings)
+        clear_refresh_cookie(response, settings)
         raise
 
     _set_refresh_cookie(response, settings, new_token)
@@ -126,7 +126,7 @@ async def logout(
     revoked = await service.revoke_session(
         settings, user_id=principal.user_id, session_id=principal.session_id, ip=ip
     )
-    _clear_refresh_cookie(response, settings)
+    clear_refresh_cookie(response, settings)
     return RevocationResponse(revoked=revoked)
 
 
@@ -142,7 +142,7 @@ async def logout_all(
     ip: ClientIp,
 ) -> RevocationResponse:
     revoked = await service.revoke_all_sessions(settings, user_id=principal.user_id, ip=ip)
-    _clear_refresh_cookie(response, settings)
+    clear_refresh_cookie(response, settings)
     return RevocationResponse(revoked=revoked)
 
 

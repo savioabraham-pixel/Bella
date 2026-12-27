@@ -1,4 +1,4 @@
-"""Session lifecycle: provision, issue, rotate, revoke.
+"""Session lifecycle: provision, issue, rotate, revoke, erase.
 
 Every database statement here runs inside `session_for_user`, so Row-Level Security is
 active even on the path that creates the user. Provisioning works because the new id is
@@ -25,7 +25,7 @@ import datetime as dt
 import secrets
 import uuid
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -181,7 +181,9 @@ async def _provision_user(db: AsyncSession, user_id: uuid.UUID, claims: Identity
     if user is None:  # pragma: no cover — the loop either breaks or raises
         raise ConflictError("That account could not be created.", code="account_conflict")
 
-    db.add(Profile(user_id=user_id, preferred_name=claims.display_name))
+    # Cut to the column's length; the sign-up form asks for the name anyway.
+    preferred_name = (claims.display_name or "")[:100] or None
+    db.add(Profile(user_id=user_id, preferred_name=preferred_name))
     db.add(UserQuota(user_id=user_id))
     db.add(UserPreferences(user_id=user_id))
     await db.flush()
@@ -478,6 +480,25 @@ async def revoke_all_sessions(settings: Settings, *, user_id: uuid.UUID, ip: str
             metadata={"count": len(ids)},
         )
         return len(ids)
+
+
+async def delete_account(settings: Settings, *, user_id: uuid.UUID) -> None:
+    """Erase somebody, at once and for good.
+
+    Every table with something of theirs points at `users` with ON DELETE CASCADE, so this one
+    statement takes it all. The audit log has no such key: its lines stay, under an id that no
+    longer belongs to anybody.
+
+    shortcut: only the database is emptied; delete the stored objects too once files can be
+    uploaded.
+    """
+    async with session_for_user(user_id) as db:
+        active = select(Session.id).where(Session.user_id == user_id, Session.revoked_at.is_(None))
+        session_ids = list((await db.execute(active)).scalars())
+        _audit(db, action="auth.user.deleted", user_id=user_id)
+        await db.execute(delete(User).where(User.id == user_id))
+        await _deny_access_tokens(settings, session_ids)
+    logger.info("user_deleted")
 
 
 async def list_sessions(

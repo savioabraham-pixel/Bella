@@ -342,8 +342,10 @@ CREATE TABLE data_requests (
 );
 ```
 
-The current delete-account flow writes a spreadsheet row and emails the owner. Here it creates
-a `data_requests` row with an SLA and a state machine, and a scheduled job executes it.
+People delete their own account and download their own data without a request
+([ADR-016](10-decision-log.md)), so nothing writes to `data_requests` yet. It is there for requests
+that somebody has to handle. Every user-owned table needs `user_id … ON DELETE CASCADE`, because
+deleting the `users` row is what erases a person. `audit_log` has no foreign key and keeps its rows.
 
 ---
 

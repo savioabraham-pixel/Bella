@@ -10,6 +10,7 @@
  * the alternative is putting a bearer token in a query string, where it lands in logs.
  */
 
+import type { ExportedData } from "@/lib/export";
 import { LEGAL_VERSION } from "@/lib/legal";
 
 /**
@@ -314,6 +315,14 @@ export const api = {
     patch: Record<string, string | null>,
   ): Promise<{ preferred_name: string | null }> {
     return request("/me", token, { method: "PATCH", body: JSON.stringify(patch) });
+  },
+
+  exportData(token: string): Promise<ExportedData> {
+    return request("/me/export", token);
+  },
+
+  deleteAccount(token: string): Promise<void> {
+    return request("/me", token, { method: "DELETE" });
   },
 
   listThreads(token: string): Promise<{ items: Thread[] }> {

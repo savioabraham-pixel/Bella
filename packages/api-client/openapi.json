@@ -261,6 +261,23 @@
           }
         ]
       },
+      "delete": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Erase the account and all its data",
+        "operationId": "delete_account_v1_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "BellaAccessToken": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "profile"
@@ -294,6 +311,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BellaAccessToken": []
+          }
+        ]
+      }
+    },
+    "/v1/me/export": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "summary": "Everything held about the signed-in person, by table",
+        "operationId": "export_data_v1_me_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "type": "object",
+                  "title": "Response Export Data V1 Me Export Get"
                 }
               }
             }
@@ -2144,7 +2195,7 @@
               {
                 "type": "string",
                 "maxLength": 200,
-                "minLength": 1
+                "pattern": "^[\\p{M}\\x{200c}\\x{200d}\\x{2019} .'-]*\\p{L}[\\p{L}\\p{M}\\x{200c}\\x{200d}\\x{2019} .'-]*$"
               },
               {
                 "type": "null"
@@ -2156,8 +2207,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 200,
-                "minLength": 1
+                "maxLength": 100,
+                "pattern": "^[\\p{M}\\x{200c}\\x{200d}\\x{2019} .'-]*\\p{L}[\\p{L}\\p{M}\\x{200c}\\x{200d}\\x{2019} .'-]*$"
               },
               {
                 "type": "null"
@@ -2193,7 +2244,12 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 50
+                "enum": [
+                  "female",
+                  "male",
+                  "non_binary",
+                  "prefer_not"
+                ]
               },
               {
                 "type": "null"
