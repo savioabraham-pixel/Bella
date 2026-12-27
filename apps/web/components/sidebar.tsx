@@ -1,47 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { AuthenticatedUser, Thread } from "@/lib/client";
-import { applyTheme, readTheme, type Theme } from "@/lib/theme";
-import { WHEN, whenOf } from "@/lib/when";
+import { whenOf } from "@/lib/when";
 import { Icon } from "@/components/icon";
 import { Seal } from "@/components/seal";
 
-const THEMES: { value: Theme; label: string }[] = [
-  { value: "system", label: "Device" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-
-function ThemePicker() {
-  const [theme, setTheme] = useState(readTheme);
-  return (
-    <fieldset className="px-3 pt-2 pb-3">
-      <legend className="float-left mb-2 text-sm text-ink-2">Theme</legend>
-      <div className="clear-both grid grid-cols-3 rounded-lg bg-panel p-1">
-        {THEMES.map(({ value, label }) => (
-          <label
-            key={value}
-            className="grid min-h-9 place-items-center rounded-md text-sm text-ink-2 has-checked:bg-raised has-checked:font-medium has-checked:text-ink has-checked:ring-1 has-checked:ring-edge has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-gold-ink"
-          >
-            <input
-              type="radio"
-              name="theme"
-              className="sr-only"
-              checked={theme === value}
-              onChange={() => {
-                applyTheme(value);
-                setTheme(value);
-              }}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+const watchConnection = (changed: () => void) => {
+  window.addEventListener("online", changed);
+  window.addEventListener("offline", changed);
+  return () => {
+    window.removeEventListener("online", changed);
+    window.removeEventListener("offline", changed);
+  };
+};
 
 /** One conversation. Its title turns into a field while it is being renamed. */
 function Row({
@@ -73,13 +46,15 @@ function Row({
           autoFocus
           className="field"
           aria-label="Conversation name"
+          maxLength={200}
           defaultValue={thread.title}
           onFocus={(event) => event.target.select()}
           onKeyDown={(event) => {
             if (event.key === "Enter") save(event.currentTarget.value);
             if (event.key === "Enter" || event.key === "Escape") {
-              // Only the renaming, not the menu around it.
+              // Only the renaming: not the drawer around it, nor the row that gets the focus.
               event.stopPropagation();
+              event.preventDefault();
               setEndedBy(event.key);
               setRenaming(false);
             }
@@ -97,13 +72,21 @@ function Row({
     <li className="group relative">
       <button
         autoFocus={endedBy !== ""}
-        className={`menu-item group-focus-within:pr-20 group-hover:pr-20 pointer-coarse:pr-24 ${
-          active ? "bg-raised font-medium ring-1 ring-line" : "text-ink-2"
+        className={`flex w-full items-center gap-3 rounded-xl border p-2 text-start transition-colors group-focus-within:pr-20 group-hover:pr-20 pointer-coarse:pr-24 ${
+          active ? "border-gold/60 bg-bubble" : "border-transparent hover:bg-bubble"
         }`}
         aria-current={active ? "page" : undefined}
         onClick={onSelect}
       >
-        <span className="truncate">{thread.title}</span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mark text-on-mark">
+          <Icon name="chat" />
+        </span>
+        <span className="flex-1">
+          <span className="block truncate text-sm font-semibold">{thread.title}</span>
+          <span className="block text-xs text-ink-2">
+            {whenOf(new Date(thread.last_message_at ?? thread.created_at), new Date())}
+          </span>
+        </span>
       </button>
       <span className="absolute inset-y-0 right-0.5 flex items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         <button
@@ -141,11 +124,8 @@ export function Sidebar({
   onHide,
   onSelect,
   onCreate,
-  onSearch,
   onDelete,
   onRename,
-  onSignOut,
-  onSwitchAccount,
 }: {
   threads: Thread[];
   activeId: string | null;
@@ -158,11 +138,8 @@ export function Sidebar({
   onHide: () => void;
   onSelect: (id: string) => void;
   onCreate: () => void;
-  onSearch: () => void;
   onDelete: (thread: Thread) => void;
   onRename: (id: string, title: string) => void;
-  onSignOut: () => void;
-  onSwitchAccount: () => void;
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -171,16 +148,8 @@ export function Sidebar({
     return () => document.getElementById("open-menu")?.focus();
   }, [open]);
 
-  const now = new Date();
-  const groups = WHEN.map((when) => ({
-    when,
-    items: threads.filter(
-      (thread) =>
-        whenOf(new Date(thread.last_message_at ?? thread.created_at), now) === when,
-    ),
-  })).filter((group) => group.items.length > 0);
-
-  const name = user.preferred_name ?? "You";
+  const online = useSyncExternalStore(watchConnection, () => navigator.onLine);
+  const name = user.preferred_name ?? "back";
 
   return (
     <>
@@ -191,20 +160,18 @@ export function Sidebar({
       <nav
         aria-label="Conversations"
         onKeyDown={(event) => {
-          // The first Escape belongs to the account menu, when that is open.
-          const menu = document.getElementById("account-menu");
-          if (event.key === "Escape" && !menu?.matches(":popover-open")) onClose();
+          if (event.key === "Escape") onClose();
         }}
-        className={`fixed inset-y-0 left-0 z-20 flex w-72 flex-col border-r border-line bg-panel transition-[translate] duration-200 md:visible md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-20 flex w-72 flex-col border-r md:w-65 border-line bg-panel transition-[translate] duration-200 md:visible md:static md:translate-x-0 ${
           open ? "" : "invisible -translate-x-full"
         } ${hidden ? "md:hidden" : ""}`}
       >
-        <div className="flex h-14 shrink-0 items-center gap-3 pr-2 pl-4">
-          <Seal size={32} />
-          <span className="flex-1 font-display text-2xl font-semibold">Bella.ai</span>
+        <div className="flex h-15 shrink-0 items-center gap-3 border-b border-line px-4 md:h-17">
+          <Seal size={36} small />
+          <span className="flex-1 font-display text-xl font-semibold">Bella.ai</span>
           <button
             ref={closeButton}
-            className="icon-btn md:hidden"
+            className="icon-btn border border-line md:hidden"
             onClick={onClose}
             aria-label="Close conversations"
           >
@@ -212,90 +179,60 @@ export function Sidebar({
           </button>
           <button
             id="hide-sidebar"
-            className="icon-btn max-md:hidden"
+            className="icon-btn border border-line max-md:hidden"
             onClick={onHide}
             aria-label="Hide sidebar"
             title="Hide sidebar"
           >
-            <Icon name="sidebar" />
+            <Icon name="left" />
           </button>
         </div>
 
-        <div className="flex flex-col gap-1 px-2 pt-2">
-          <button
-            id="new-conversation"
-            className="menu-item font-medium"
-            onClick={onCreate}
+        <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3">
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-gold bg-mark text-sm font-semibold text-on-mark"
           >
-            <Icon name="plus" />
-            New conversation
-          </button>
-          <button className="menu-item text-ink-2" onClick={onSearch}>
-            <Icon name="search" />
-            <span className="flex-1">Search</span>
-            <kbd className="rounded border border-line px-1.5 font-body text-xs text-ink-3 pointer-coarse:hidden">
-              Ctrl K
-            </kbd>
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-2 pb-4">
-          {groups.map(({ when, items }) => (
-            <section key={when} aria-label={when}>
-              <h2 className="px-3 pt-6 pb-2 text-sm text-ink-3">{when}</h2>
-              <ul className="flex flex-col gap-1">
-                {items.map((thread) => (
-                  <Row
-                    key={thread.id}
-                    thread={thread}
-                    active={thread.id === activeId}
-                    onSelect={() => onSelect(thread.id)}
-                    onDelete={() => onDelete(thread)}
-                    onRename={(title) => onRename(thread.id, title)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-
-        <div className="border-t border-line p-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-          <button className="menu-item" popoverTarget="account-menu">
-            <span
-              aria-hidden
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-medium text-on-primary"
-            >
-              {name.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="flex-1 truncate">
-              {name}
-              <span className="sr-only">, your account</span>
-            </span>
-            <Icon name="account" />
-          </button>
-          <div
-            id="account-menu"
-            popover="auto"
-            className="inset-auto bottom-16 left-2 w-68 rounded-2xl border border-line bg-raised p-2 text-ink shadow-xl pointer-coarse:bottom-20"
-          >
-            <p className="px-3 pt-1 pb-2 text-sm text-ink-3">
-              Your ID: {user.display_id}
+            {name.slice(0, 1).toUpperCase()}
+          </span>
+          <div>
+            <p className="truncate text-sm font-semibold">Welcome {name}</p>
+            <p className="flex items-center gap-1.5 text-xs text-ink-2">
+              <span
+                className={`size-1.5 rounded-full ${online ? "bg-gold" : "bg-danger"}`}
+              />
+              {online ? "Online" : "Offline"}
             </p>
-            <ThemePicker />
-            <a className="menu-item" href="/legal" target="_blank" rel="noreferrer">
-              <Icon name="text" />
-              Privacy and terms
-            </a>
-            <button className="menu-item" onClick={onSwitchAccount}>
-              <Icon name="swap" />
-              Not you? Switch account
-            </button>
-            <button className="menu-item" onClick={onSignOut}>
-              <Icon name="signOut" />
-              Sign out
-            </button>
           </div>
         </div>
+
+        <button
+          id="new-conversation"
+          className="btn btn-primary mx-3.5 my-3 shrink-0 text-sm"
+          onClick={onCreate}
+        >
+          <Icon name="plus" />
+          New Conversation
+        </button>
+
+        <h2 className="px-4 pt-1 pb-1 text-xs font-bold tracking-widest uppercase">
+          Conversations
+        </h2>
+        <ul className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pt-1 pb-[max(16px,env(safe-area-inset-bottom))]">
+          {threads.map((thread) => (
+            <Row
+              key={thread.id}
+              thread={thread}
+              active={thread.id === activeId}
+              onSelect={() => onSelect(thread.id)}
+              onDelete={() => onDelete(thread)}
+              onRename={(title) => onRename(thread.id, title)}
+            />
+          ))}
+          {threads.length === 0 && (
+            <li className="py-3 text-center text-xs text-ink-2">No conversations yet</li>
+          )}
+        </ul>
       </nav>
     </>
   );

@@ -153,6 +153,29 @@ would then have to be built.
 
 ---
 
+**ADR-016 — Deleting an account is immediate**
+
+The first design had a request, seven days to change one's mind, and a nightly job. The app has no
+background jobs yet, and the old app has deleted accounts at once since October 2026. So one
+database statement removes the person and everything that belongs to them. The dialog offers a
+download first and asks for a tick.
+*Cost:* a mistake cannot be undone, and somebody at an unlocked phone can delete the account.
+*Reconsider if:* background jobs exist, or somebody loses an account by accident.
+
+---
+
+**ADR-017 — The new app looks like the old one**
+
+For one day in December 2026 the web app had the layout most chat apps share. It no longer looked
+like Bella, so the original came back: the opening screen, the white sidebar, the top bar with its
+cells, the navy and gold bubbles and the large message box. Text is larger than in the old app, and
+colours have to pass the contrast test.
+*Cost:* the top bar takes more room than a plain title would.
+*Still missing:* place, weather, the converter, the Workshop, attachments, emoji, recording and
+voice. Each returns together with the feature behind it.
+
+---
+
 ## Open questions for the owner
 
 1. **Who owns this going forward?** The stack in [03](03-tech-stack.md) assumes at least one

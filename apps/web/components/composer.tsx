@@ -35,65 +35,65 @@ export function Composer({
     requestAnimationFrame(grow);
   }
 
+  const action = "btn btn-primary w-11 shrink-0 rounded-xl px-0";
+
   return (
     <form
-      className="shrink-0 px-3 pb-[max(8px,env(safe-area-inset-bottom))] md:px-6"
+      className="shrink-0 px-3 pt-1 pb-[max(12px,env(safe-area-inset-bottom))] md:px-5 md:pb-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-edge bg-raised p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-gold-ink">
-        <textarea
-          ref={textarea}
-          rows={1}
-          value={value}
-          placeholder="Write to Bella"
-          aria-label="Message to Bella"
-          enterKeyHint="send"
-          className="flex-1 resize-none px-3 py-2 text-base leading-6 outline-none placeholder:text-ink-3"
-          onChange={(event) => {
-            setValue(event.target.value);
-            grow();
-          }}
-          onKeyDown={(event) => {
-            // Shift+Enter is a new line. While a Hindi or Bengali keyboard is still putting
-            // a word together, Enter only accepts that word.
-            if (
-              event.key !== "Enter" ||
-              event.shiftKey ||
-              event.nativeEvent.isComposing
-            ) {
-              return;
-            }
-            event.preventDefault();
-            void submit();
-          }}
-        />
-        {streaming ? (
-          <button
-            type="button"
-            className="icon-btn rounded-full bg-primary text-on-primary hover:bg-primary hover:text-on-primary"
-            onClick={onStop}
-            aria-label="Stop"
-            title="Stop"
-          >
-            <Icon name="stop" />
-          </button>
-        ) : (
-          <button
-            className="icon-btn rounded-full bg-primary text-on-primary hover:bg-primary hover:text-on-primary disabled:bg-transparent disabled:text-ink-3"
-            disabled={!value.trim()}
-            aria-label="Send"
-            title="Send"
-          >
-            <Icon name="send" />
-          </button>
-        )}
+      <div className="rounded-2xl border border-edge bg-page shadow-sm has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-gold-ink">
+        <div className="flex items-end gap-2 p-2.5 pl-4">
+          <textarea
+            ref={textarea}
+            rows={1}
+            value={value}
+            placeholder="Ask Bella anything…"
+            aria-label="Message to Bella"
+            enterKeyHint="send"
+            className="min-h-11 flex-1 resize-none py-1.5 text-base leading-6 outline-none placeholder:text-ink-3 md:min-h-20"
+            onChange={(event) => {
+              setValue(event.target.value);
+              grow();
+            }}
+            onKeyDown={(event) => {
+              // Shift+Enter is a new line. While a Hindi or Bengali keyboard is still putting
+              // a word together, Enter only accepts that word.
+              if (
+                event.key !== "Enter" ||
+                event.shiftKey ||
+                event.nativeEvent.isComposing
+              ) {
+                return;
+              }
+              event.preventDefault();
+              void submit();
+            }}
+          />
+          {streaming ? (
+            <button
+              type="button"
+              className={action}
+              onClick={onStop}
+              aria-label="Stop"
+              title="Stop"
+            >
+              <Icon name="stop" />
+            </button>
+          ) : (
+            <button className={action} aria-label="Send" title="Send">
+              <Icon name="send" />
+            </button>
+          )}
+        </div>
+        {/* A phone on its side needs the room for the conversation. */}
+        <p className="px-4 pb-2 text-center text-xs text-ink-2 [@media(max-height:26rem)]:hidden">
+          Bella may make mistakes. Always confirm important actions.
+        </p>
       </div>
-      <p className="py-2 text-center text-xs text-ink-3">
-        Bella can make mistakes. Check anything important.
-      </p>
     </form>
   );
 }

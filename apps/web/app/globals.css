@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /**
- * Design tokens: navy ink on cream paper by day, cream on navy by night, and one gold.
+ * Design tokens, from the original Bella: navy and gold on cream by day, cream on navy by
+ * night.
  *
  * Every colour in the app comes from here. `light-dark()` picks by `color-scheme`, which
  * follows the device unless the person chose a theme (lib/theme.ts). The text colours reach
@@ -10,22 +11,28 @@
 :root {
   color-scheme: light dark;
 
-  --page: light-dark(#faf8f4, #0f1826);
-  --panel: light-dark(#f3eee4, #0b121d);
-  --raised: light-dark(#ffffff, #17243a);
-  --bubble: light-dark(#efe6d3, #20324d);
+  --page: light-dark(#faf8f4, #0b2545);
+  --panel: light-dark(#ffffff, #0b2545);
+  --raised: light-dark(#ffffff, #143156);
+  --bubble: light-dark(#f6efe2, #2a3b55);
 
   --ink: light-dark(#0b2545, #f4ecdc);
   --ink-2: light-dark(#42536c, #c2c5cc);
-  --ink-3: light-dark(#5b6880, #98a3b5);
+  --ink-3: light-dark(#5b6880, #a9b4c6);
   --gold-ink: light-dark(#7a5d0c, #d4af37);
   --danger: light-dark(#b3261e, #ffa79c);
 
   --primary: light-dark(#0b2545, #d4af37);
-  --on-primary: light-dark(#f5e6c8, #0b2545);
+  --on-primary: light-dark(#d4af37, #0b2545);
+  /* Bella's mark, the small square buttons and what the person wrote. */
+  --mark: light-dark(#0b2545, #f5e6c8);
+  --on-mark: light-dark(#d4af37, #0b2545);
+  /* The person's own initial. */
+  --you: light-dark(#e6f1fb, #f5e6c8);
+  --on-you: light-dark(#185fa5, #0b2545);
 
   /* The outline of a field has to be seen, a line between two areas does not. */
-  --edge: light-dark(#7f8a9b, #66758c);
+  --edge: light-dark(#7f8a9b, #8191a9);
   --line: light-dark(rgb(11 37 69 / 0.12), rgb(244 236 220 / 0.12));
 }
 /* A phone from before 2024 does not know `light-dark()`. It gets the light colours. */
@@ -33,16 +40,20 @@
   :root {
     color-scheme: light;
     --page: #faf8f4;
-    --panel: #f3eee4;
+    --panel: #ffffff;
     --raised: #ffffff;
-    --bubble: #efe6d3;
+    --bubble: #f6efe2;
     --ink: #0b2545;
     --ink-2: #42536c;
     --ink-3: #5b6880;
     --gold-ink: #7a5d0c;
     --danger: #b3261e;
     --primary: #0b2545;
-    --on-primary: #f5e6c8;
+    --on-primary: #d4af37;
+    --mark: #0b2545;
+    --on-mark: #d4af37;
+    --you: #e6f1fb;
+    --on-you: #185fa5;
     --edge: #7f8a9b;
     --line: rgb(11 37 69 / 0.12);
   }
@@ -62,6 +73,13 @@
   --color-navy: #0b2545;
   --color-gold: #d4af37;
   --color-gold-pale: #f5e6c8;
+
+  --animate-glow: glow 2s ease-in-out infinite;
+  @keyframes glow {
+    50% {
+      box-shadow: 0 0 44px 14px rgb(212 175 55 / 0.4);
+    }
+  }
 }
 
 @theme inline {
@@ -76,6 +94,10 @@
   --color-danger: var(--danger);
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
+  --color-mark: var(--mark);
+  --color-on-mark: var(--on-mark);
+  --color-you: var(--you);
+  --color-on-you: var(--on-you);
   --color-edge: var(--edge);
   --color-line: var(--line);
 }
@@ -164,6 +186,22 @@
     color: var(--ink);
   }
 
+  /* The square buttons of the top bar. */
+  .tool-btn {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--mark);
+    color: var(--on-mark);
+    transition: background-color 0.15s;
+  }
+  .tool-btn:hover {
+    background: color-mix(in srgb, var(--mark) 85%, var(--on-mark));
+  }
+
   .menu-item {
     display: flex;
     width: 100%;
@@ -196,7 +234,8 @@
 
   /* A finger needs more room than a mouse pointer. */
   @media (pointer: coarse) {
-    .icon-btn {
+    .icon-btn,
+    .tool-btn {
       width: 44px;
       height: 44px;
     }

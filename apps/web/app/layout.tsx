@@ -75,8 +75,8 @@ export const viewport: Viewport = {
   // On Android the keyboard would otherwise cover the field that is being written in.
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF8F4" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F1826" },
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B2545" },
   ],
 };
 

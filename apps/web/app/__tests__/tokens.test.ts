@@ -39,6 +39,8 @@ describe.each([
       surfaces.map((surface) => [text, surface, 4.5] as const),
     ),
     ["on-primary", "primary", 4.5] as const,
+    ["on-mark", "mark", 4.5] as const,
+    ["on-you", "you", 4.5] as const,
     // WCAG 1.4.11: the outline that shows where a field is.
     ["edge", "page", 3] as const,
     ["edge", "raised", 3] as const,

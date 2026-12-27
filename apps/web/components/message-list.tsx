@@ -21,15 +21,9 @@ function Markdown({ children }: { children: string }) {
 }
 
 const ACTION =
-  "flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-ink-3 hover:bg-panel hover:text-ink pointer-coarse:min-h-11";
+  "flex min-h-7 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-ink-2 transition-colors hover:bg-bubble hover:text-ink pointer-coarse:min-h-9 pointer-coarse:px-3 [&_svg]:size-3.5";
 
 function Welcome({ userName }: { userName: string | null }) {
-  const today = new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(new Date());
-
   return (
     <div className="grid flex-1 place-content-center justify-items-center gap-6 overflow-y-auto p-6 text-center">
       <Seal size={72} />
@@ -37,7 +31,7 @@ function Welcome({ userName }: { userName: string | null }) {
         <h2 className="font-display text-4xl font-medium text-balance">
           Good to see you{userName ? `, ${userName}` : ""}
         </h2>
-        <p className="mt-3 text-ink-2">{today}</p>
+        <p className="mt-3 text-ink-2">What would you like to talk about?</p>
       </div>
     </div>
   );
@@ -83,7 +77,7 @@ export function MessageList({
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <div
         ref={box}
-        className="flex-1 overflow-y-auto px-3 py-8 [scrollbar-gutter:stable_both-edges]"
+        className="flex-1 overflow-y-auto px-3 py-5 md:px-5"
         onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
           const atEnd = scrollHeight - scrollTop - clientHeight < 4;
           const wentUp = scrollTop < lastTop.current;
@@ -91,7 +85,7 @@ export function MessageList({
           setFollowing((current) => atEnd || (current && !wentUp));
         }}
       >
-        <div className="mx-auto flex max-w-3xl flex-col gap-8">
+        <div className="flex flex-col gap-4">
           {messages.map((message, index) => {
             const isLast = index === messages.length - 1;
             const isBlank = !message.content.trim();
@@ -130,17 +124,29 @@ export function MessageList({
               </button>
             );
 
+            const wrap =
+              "flex max-w-[min(85%,48rem)] flex-col gap-1 md:max-w-[min(72%,48rem)]";
+            const bubble = "rounded-2xl px-4 py-2.5 text-[0.9375rem]";
+
             if (isUser) {
               return (
                 <article
                   key={message.id}
-                  className="group relative flex max-w-[85%] flex-col items-end self-end"
+                  className="flex flex-row-reverse items-end gap-2.5"
                 >
                   <h2 className="sr-only">You</h2>
-                  <p className="rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 wrap-anywhere whitespace-pre-wrap">
-                    {message.content}
-                  </p>
-                  <div className="absolute top-full opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:static pointer-coarse:opacity-100">
+                  <span
+                    aria-hidden
+                    className="grid size-8 shrink-0 place-items-center rounded-full bg-you font-display font-semibold text-on-you"
+                  >
+                    {(userName ?? "You").slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className={`${wrap} items-end`}>
+                    <p
+                      className={`${bubble} rounded-br-sm bg-mark wrap-anywhere whitespace-pre-wrap text-on-mark shadow-md`}
+                    >
+                      {message.content}
+                    </p>
                     {copy}
                   </div>
                 </article>
@@ -148,25 +154,31 @@ export function MessageList({
             }
 
             return (
-              <article key={message.id} className="flex gap-4">
+              <article key={message.id} className="flex items-end gap-2.5">
                 <h2 className="sr-only">Bella</h2>
-                <Seal size={32} thinking={thinking || isStreaming} />
-                <div className="flex-1 pt-1 wrap-break-word">
-                  {thinking ? (
-                    <p className="text-ink-2">Bella is thinking…</p>
-                  ) : isBlank && message.status === "cancelled" ? (
-                    <p className="text-ink-2">You stopped this reply before it began.</p>
-                  ) : isBlank ? (
-                    <p className="text-danger">
-                      That reply did not finish. Your message is saved, so you can ask
-                      again.
-                    </p>
-                  ) : (
-                    <Markdown>{message.content}</Markdown>
-                  )}
+                <Seal size={32} small thinking={thinking || isStreaming} />
+                <div className={wrap}>
+                  <div
+                    className={`${bubble} rounded-bl-sm border border-gold/35 bg-bubble wrap-break-word`}
+                  >
+                    {thinking ? (
+                      <p className="text-ink-2">Bella is thinking…</p>
+                    ) : isBlank && message.status === "cancelled" ? (
+                      <p className="text-ink-2">
+                        You stopped this reply before it began.
+                      </p>
+                    ) : isBlank ? (
+                      <p className="text-danger">
+                        That reply did not finish. Your message is saved, so you can ask
+                        again.
+                      </p>
+                    ) : (
+                      <Markdown>{message.content}</Markdown>
+                    )}
+                  </div>
 
                   {!thinking && (
-                    <div className="mt-2 -ml-2 flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       {copy}
                       {canRetry && (
                         <button
@@ -178,7 +190,7 @@ export function MessageList({
                         </button>
                       )}
                       {message.status === "cancelled" && !isBlank && (
-                        <span className="px-2 text-sm text-ink-3">Stopped</span>
+                        <span className="px-1 text-xs text-ink-2">Stopped</span>
                       )}
                     </div>
                   )}

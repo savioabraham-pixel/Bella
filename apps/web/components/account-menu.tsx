@@ -1,0 +1,105 @@
+"use client";
+
+import { useState } from "react";
+
+import { applyTheme, readTheme, type Theme } from "@/lib/theme";
+import { Icon } from "@/components/icon";
+
+const THEMES: { value: Theme; label: string }[] = [
+  { value: "system", label: "Device" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+function ThemePicker() {
+  const [theme, setTheme] = useState(readTheme);
+  return (
+    <fieldset className="px-3 pt-2 pb-3">
+      <legend className="float-left mb-2 text-sm text-ink-2">Theme</legend>
+      <div className="clear-both grid grid-cols-3 rounded-lg bg-page p-1">
+        {THEMES.map(({ value, label }) => (
+          <label
+            key={value}
+            className="grid min-h-9 place-items-center rounded-md text-sm text-ink-2 has-checked:bg-raised has-checked:font-medium has-checked:text-ink has-checked:ring-1 has-checked:ring-edge has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-gold-ink"
+          >
+            <input
+              type="radio"
+              name="theme"
+              className="sr-only"
+              checked={theme === value}
+              onChange={() => {
+                applyTheme(value);
+                setTheme(value);
+              }}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function AccountMenu({
+  onSignOut,
+  onSwitchAccount,
+  onDownload,
+  onDeleteAccount,
+}: {
+  onSignOut: () => void;
+  onSwitchAccount: () => void;
+  onDownload: () => void;
+  onDeleteAccount: () => void;
+}) {
+  return (
+    <>
+      <button
+        id="open-account"
+        className="tool-btn"
+        popoverTarget="account-menu"
+        aria-label="My account"
+        title="My account"
+      >
+        <Icon name="person" />
+      </button>
+      <div
+        id="account-menu"
+        popover="auto"
+        className="inset-auto top-18 right-3 w-72 rounded-2xl border border-line bg-raised p-2 text-ink shadow-xl"
+      >
+        <h2 className="px-3 pt-1 pb-1 font-display text-xl font-semibold">My Account</h2>
+        <ThemePicker />
+        <a className="menu-item" href="/legal" target="_blank" rel="noreferrer">
+          <Icon name="text" />
+          Privacy and terms
+        </a>
+        <button
+          className="menu-item"
+          popoverTarget="account-menu"
+          popoverTargetAction="hide"
+          onClick={onDownload}
+        >
+          <Icon name="download" />
+          Download my data
+        </button>
+        <button className="menu-item" onClick={onSwitchAccount}>
+          <Icon name="swap" />
+          Not you? Switch account
+        </button>
+        <button className="menu-item" onClick={onSignOut}>
+          <Icon name="signOut" />
+          Sign out
+        </button>
+        <button
+          className="menu-item mt-1 text-danger"
+          popoverTarget="account-menu"
+          popoverTargetAction="hide"
+          onClick={onDeleteAccount}
+        >
+          <Icon name="trash" />
+          Delete my account
+        </button>
+      </div>
+    </>
+  );
+}

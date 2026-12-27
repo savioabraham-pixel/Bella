@@ -12,17 +12,20 @@ import {
   type StoredSession,
   type Thread,
 } from "@/lib/client";
+import { asPage, saveFile } from "@/lib/export";
 import { googleIdentity, type FirebaseSettings } from "@/lib/google";
 import { forgetTestIdentity, testIdentity, type Identity } from "@/lib/identity";
+import { AccountMenu } from "@/components/account-menu";
 import { Gate, type Registration } from "@/components/gate";
 import { Composer } from "@/components/composer";
+import { DeleteAccount } from "@/components/delete-account";
 import { MessageList } from "@/components/message-list";
 import { Sidebar } from "@/components/sidebar";
 import { Topbar } from "@/components/topbar";
 import { Icon } from "@/components/icon";
 import { Modal } from "@/components/modal";
 import { SearchOverlay } from "@/components/search-overlay";
-import { Seal } from "@/components/seal";
+import { Splash } from "@/components/splash";
 
 /**
  * The chat surface, thrown away and built anew each time someone signs out.
@@ -31,10 +34,25 @@ import { Seal } from "@/components/seal";
  * forget to clear, and no late response that could put one back in front of the next person.
  */
 export function ChatShell({ firebase }: { firebase: FirebaseSettings | null }) {
-  const [visit, setVisit] = useState(0);
-  const startOver = useCallback(() => setVisit((current) => current + 1), []);
-  return <Shell key={visit} firebase={firebase} onSignedOut={startOver} />;
+  const [begun, setBegun] = useState(false);
+  const [visit, setVisit] = useState({ number: 0, erased: false });
+  const startOver = useCallback(
+    (erased: boolean) => setVisit(({ number }) => ({ number: number + 1, erased })),
+    [],
+  );
+  if (!begun) return <Splash onBegin={() => setBegun(true)} />;
+  return (
+    <Shell
+      key={visit.number}
+      firebase={firebase}
+      erased={visit.erased}
+      onSignedOut={startOver}
+    />
+  );
 }
+
+/** The API takes no more in one message. */
+const MESSAGE_LENGTH = 32_000;
 
 /**
  * State lives here rather than in a store: there is one screen, and the only genuinely
@@ -43,14 +61,17 @@ export function ChatShell({ firebase }: { firebase: FirebaseSettings | null }) {
  */
 function Shell({
   firebase,
+  erased,
   onSignedOut,
 }: {
   /** Null means the test sign-in. */
   firebase: FirebaseSettings | null;
-  onSignedOut: () => void;
+  /** The visit before this one ended with deleting the account. */
+  erased: boolean;
+  onSignedOut: (erased: boolean) => void;
 }) {
-  const [session, setSession] = useState<StoredSession | null>(null);
-  const [restoring, setRestoring] = useState(true);
+  // The server only ever draws the opening screen, so there is a localStorage to read here.
+  const [session, setSession] = useState(readSession);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -64,6 +85,7 @@ function Shell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [deleting, setDeleting] = useState<Thread | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   // Aborts the reader, not the generation. Stopping is a separate, explicit API call —
   // closing a laptop lid should not discard an answer that is already being paid for.
@@ -81,12 +103,6 @@ function Shell({
     setStreaming(null);
     setNotice(null);
     viewRef.current++;
-  }, []);
-
-  // ── session ────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    setSession(readSession());
-    setRestoring(false);
   }, []);
 
   // ── screen ─────────────────────────────────────────────────────────────────
@@ -109,10 +125,13 @@ function Shell({
     return () => wide.removeEventListener("change", close);
   }, []);
 
-  const forgetSession = useCallback(() => {
-    localStorage.removeItem(SESSION_KEY);
-    onSignedOut();
-  }, [onSignedOut]);
+  const forgetSession = useCallback(
+    (accountErased = false) => {
+      localStorage.removeItem(SESSION_KEY);
+      onSignedOut(accountErased);
+    },
+    [onSignedOut],
+  );
 
   const signOut = useCallback(() => {
     // Best effort: with no connection, this browser still has to let go of the chat.
@@ -201,6 +220,21 @@ function Shell({
     },
     [forgetSession],
   );
+
+  // ── account ────────────────────────────────────────────────────────────────
+  const downloadData = useCallback(async () => {
+    if (!session) return;
+    const page = asPage(await api.exportData(session.token));
+    const today = new Date().toLocaleDateString("en-CA");
+    saveFile(`bella-my-data-${today}.html`, page);
+  }, [session]);
+
+  const deleteAccount = useCallback(async () => {
+    if (!session) return;
+    await api.deleteAccount(session.token);
+    forgetTestIdentity();
+    forgetSession(true);
+  }, [session, forgetSession]);
 
   // ── threads ────────────────────────────────────────────────────────────────
   const refreshThreads = useCallback(async () => {
@@ -332,6 +366,11 @@ function Shell({
   const send = useCallback(
     async (content: string): Promise<boolean> => {
       if (!session) return false;
+      if (content.length > MESSAGE_LENGTH) {
+        const limit = MESSAGE_LENGTH.toLocaleString("en-GB");
+        setNotice(`That is too long to send. Please keep it under ${limit} characters.`);
+        return false;
+      }
       setNotice(null);
       const view = ++viewRef.current;
 
@@ -471,27 +510,22 @@ function Shell({
   }, [session, threadId, handle]);
 
   // ── render ─────────────────────────────────────────────────────────────────
-  // The session lives in localStorage, which does not exist during server rendering, so
-  // the first paint is deliberately neutral. It still shows the mark rather than nothing:
-  // a blank page is indistinguishable from a broken one.
-  if (restoring) {
-    return (
-      <div className="grid min-h-dvh place-items-center">
-        <Seal size={64} />
-        <span className="sr-only">Loading Bella</span>
-      </div>
-    );
-  }
-
   if (!session)
     return (
-      <Gate
-        firebase={firebase}
-        onSignIn={signIn}
-        onComplete={register}
-        busy={signingIn}
-        error={authError}
-      />
+      <>
+        {erased && (
+          <p role="status" className="bg-raised px-5 py-3 text-center">
+            Your account and everything in it has been deleted.
+          </p>
+        )}
+        <Gate
+          firebase={firebase}
+          onSignIn={signIn}
+          onComplete={register}
+          busy={signingIn}
+          error={authError}
+        />
+      </>
     );
 
   const thread = threads.find(({ id }) => id === threadId);
@@ -514,19 +548,14 @@ function Shell({
           setMenuOpen(false);
           void newThread();
         }}
-        onSearch={() => {
-          setMenuOpen(false);
-          setSearching(true);
-        }}
         onDelete={setDeleting}
         onRename={renameThread}
-        onSignOut={signOut}
-        onSwitchAccount={notYou}
       />
 
       {/* Behind the open drawer, so neither a key nor a screen reader should reach it. */}
       <main className="flex flex-1 flex-col" inert={menuOpen}>
         <Topbar
+          user={session.user}
           title={thread?.title ?? "New conversation"}
           sidebarHidden={sidebarHidden}
           canSummarise={messages.length > 4}
@@ -537,7 +566,20 @@ function Shell({
           }}
           onSearch={() => setSearching(true)}
           onSummarise={summarise}
-        />
+        >
+          <AccountMenu
+            onSignOut={signOut}
+            onSwitchAccount={notYou}
+            onDownload={() => {
+              downloadData().then(
+                () =>
+                  setNotice("Your data is in your downloads, as a page for any browser."),
+                handle,
+              );
+            }}
+            onDeleteAccount={() => setLeaving(true)}
+          />
+        </Topbar>
 
         <MessageList
           messages={messages}
@@ -556,7 +598,7 @@ function Shell({
 
         <div role="status">
           {notice && (
-            <div className="mx-auto mb-2 flex max-w-3xl items-center gap-2 px-6 text-sm text-ink-2">
+            <div className="mb-2 flex items-center gap-2 px-5 text-sm text-ink-2">
               <p className="flex-1">{notice}</p>
               <button
                 className="icon-btn"
@@ -579,6 +621,18 @@ function Shell({
           onOpen={(id) => {
             setSearching(false);
             void openThread(id);
+          }}
+        />
+      )}
+
+      {leaving && (
+        <DeleteAccount
+          onDownload={downloadData}
+          onDelete={deleteAccount}
+          onClose={() => {
+            setLeaving(false);
+            // The menu that led here has closed, and took its button along.
+            requestAnimationFrame(() => document.getElementById("open-account")?.focus());
           }}
         />
       )}
