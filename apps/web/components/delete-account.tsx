@@ -44,8 +44,8 @@ export function DeleteAccount({
       >
         <h2 className="text-lg font-medium">Delete your account?</h2>
         <p className="mt-2 text-ink-2">
-          Your details and all your conversations will be gone at once. Nobody can bring
-          them back, and Bella will not know you any more.
+          Your details, all your conversations and what Bella remembers will be gone at
+          once. Nobody can bring them back, and Bella will not know you any more.
         </p>
         <button
           type="button"

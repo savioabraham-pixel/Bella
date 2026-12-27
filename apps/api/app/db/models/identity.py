@@ -44,6 +44,7 @@ SENSITIVITY_LEVELS = ("normal", "high")
 THEMES = ("light", "dark", "system")
 RELATION_KINDS = ("spouse", "child", "parent", "sibling", "friend", "colleague", "other")
 RETENTION_DAYS = (30, 90, 365)
+MEMORIES_LIMIT = 100
 
 
 class User(Base, UUIDPrimaryKeyMixin):
@@ -305,7 +306,7 @@ class UserQuota(Base):
     )
     memories_used: Mapped[int] = mapped_column(nullable=False, default=0, server_default=text("0"))
     memories_limit: Mapped[int] = mapped_column(
-        nullable=False, default=1000, server_default=text("1000")
+        nullable=False, default=MEMORIES_LIMIT, server_default=text(str(MEMORIES_LIMIT))
     )
     threads_used: Mapped[int] = mapped_column(nullable=False, default=0, server_default=text("0"))
     threads_limit: Mapped[int] = mapped_column(

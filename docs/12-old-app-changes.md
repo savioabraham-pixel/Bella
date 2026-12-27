@@ -33,7 +33,7 @@ The new app has these by design:
 | 5 | English by default, and Bengali, Hindi or Marathi when the person writes it or picks it with a button | Bella answers in whatever language she is addressed in | 6 |
 | 6 | The person's own time zone | Done | 6 |
 | 7 | Looking things up on the web before answering, with sources | Missing | 5 |
-| 8 | Memory: remember, show, correct and forget | Database table only | 4 |
+| 8 | Memory: remember, show, correct and forget | Done, but not yet tried with the real model | 4 |
 | 9 | Microphone, and spoken replies in all four languages | Missing | 5 |
 | 10 | Reading attached PDF, Word, Excel and PowerPoint files and photos | Missing | 5 |
 | 11 | My Profile with a photo, and a "match my device" theme | The theme is done. Name and details are asked at sign-up and cannot be changed in the app yet | 6 |
@@ -71,9 +71,9 @@ explain why the security check failed and told people their code was never reque
 
 ## Rules worth keeping
 
-- Never write down what someone says about their health unless they ask. The new app's summary prompt
-  does the opposite: it keeps grief and worry on purpose, so that the next reply is not careless.
-  Decide which it should be.
+- Never write down what someone says about their health unless they ask. The new app's memory follows
+  this. Its summary prompt does the opposite: it keeps grief and worry on purpose, so that the next
+  reply is not careless. Decide which it should be.
 - Never confirm to one person that Bella knows something about another.
 - Never repeat an old price or figure without checking it again.
 - When something could not be checked, say so. "No memories" and "could not load them" are different

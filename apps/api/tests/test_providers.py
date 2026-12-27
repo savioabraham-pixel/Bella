@@ -9,6 +9,7 @@ only way to run them is to call a paid API.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -117,6 +118,26 @@ async def test_gemini_sends_the_system_prompt_as_a_system_instruction() -> None:
 
     assert captured["system_instruction"]["parts"][0]["text"] == "You are Bella."
     assert [turn["role"] for turn in captured["contents"]] == ["user"]
+
+
+async def test_gemini_is_asked_for_json_only_when_code_reads_the_answer() -> None:
+    configs: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        configs.append(json.loads(request.content)["generationConfig"])
+        return httpx.Response(200, content=sse(text_chunk("{}")))
+
+    schema = {"type": "object"}
+    await collect(gemini_with(handler), make_request())
+    await collect(gemini_with(handler), replace(make_request(), json_schema=schema))
+
+    assert configs == [
+        {"maxOutputTokens": 256},
+        {
+            "maxOutputTokens": 256,
+            "responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": schema}},
+        },
+    ]
 
 
 async def test_gemini_maps_assistant_turns_to_the_model_role() -> None:

@@ -38,11 +38,13 @@ function ThemePicker() {
 }
 
 export function AccountMenu({
+  onMemory,
   onSignOut,
   onSwitchAccount,
   onDownload,
   onDeleteAccount,
 }: {
+  onMemory: () => void;
   onSignOut: () => void;
   onSwitchAccount: () => void;
   onDownload: () => void;
@@ -66,6 +68,15 @@ export function AccountMenu({
       >
         <h2 className="px-3 pt-1 pb-1 font-display text-xl font-semibold">My Account</h2>
         <ThemePicker />
+        <button
+          className="menu-item"
+          popoverTarget="account-menu"
+          popoverTargetAction="hide"
+          onClick={onMemory}
+        >
+          <Icon name="memory" />
+          My Memory
+        </button>
         <a className="menu-item" href="/legal" target="_blank" rel="noreferrer">
           <Icon name="text" />
           Privacy and terms

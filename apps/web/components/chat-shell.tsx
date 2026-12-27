@@ -20,6 +20,7 @@ import { Gate, type Registration } from "@/components/gate";
 import { Composer } from "@/components/composer";
 import { DeleteAccount } from "@/components/delete-account";
 import { MessageList } from "@/components/message-list";
+import { MyMemory } from "@/components/my-memory";
 import { Sidebar } from "@/components/sidebar";
 import { Topbar } from "@/components/topbar";
 import { Icon } from "@/components/icon";
@@ -50,6 +51,10 @@ export function ChatShell({ firebase }: { firebase: FirebaseSettings | null }) {
     />
   );
 }
+
+/** The menu that led to a dialog has closed, and took the button that was pressed along. */
+const backToAccount = () =>
+  requestAnimationFrame(() => document.getElementById("open-account")?.focus());
 
 /** The API takes no more in one message. */
 const MESSAGE_LENGTH = 32_000;
@@ -86,6 +91,7 @@ function Shell({
   const [searching, setSearching] = useState(false);
   const [deleting, setDeleting] = useState<Thread | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [remembering, setRemembering] = useState(false);
 
   // Aborts the reader, not the generation. Stopping is a separate, explicit API call —
   // closing a laptop lid should not discard an answer that is already being paid for.
@@ -568,6 +574,7 @@ function Shell({
           onSummarise={summarise}
         >
           <AccountMenu
+            onMemory={() => setRemembering(true)}
             onSignOut={signOut}
             onSwitchAccount={notYou}
             onDownload={() => {
@@ -631,8 +638,17 @@ function Shell({
           onDelete={deleteAccount}
           onClose={() => {
             setLeaving(false);
-            // The menu that led here has closed, and took its button along.
-            requestAnimationFrame(() => document.getElementById("open-account")?.focus());
+            backToAccount();
+          }}
+        />
+      )}
+
+      {remembering && (
+        <MyMemory
+          token={session.token}
+          onClose={() => {
+            setRemembering(false);
+            backToAccount();
           }}
         />
       )}
@@ -645,7 +661,8 @@ function Shell({
         >
           <h2 className="text-lg font-medium">Delete this conversation?</h2>
           <p className="mt-2 text-ink-2">
-            “{deleting.title}” will be gone for good. It cannot be brought back.
+            “{deleting.title}” will be gone for good. It cannot be brought back. What
+            Bella remembers from it stays in My Memory.
           </p>
           <div className="mt-6 flex justify-end gap-3">
             <button className="btn btn-plain" onClick={() => setDeleting(null)}>

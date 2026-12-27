@@ -10,11 +10,16 @@ answer and would otherwise never be tested:
 
     __provider_error__   raises ProviderError
     __empty__            returns an empty reply
+
+A message that starts with "remember" is remembered word for word, so that My Memory can be
+tried without a key.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 from collections.abc import AsyncIterator
 
 from app.core.errors import ProviderError
@@ -39,7 +44,10 @@ class MockProvider:
         if FAIL_TRIGGER in prompt:
             raise ProviderError("The mock provider was asked to fail.", code="provider_error")
 
-        reply = "" if EMPTY_TRIGGER in prompt else self._compose(request, prompt)
+        if request.json_schema is not None:
+            reply = self._remember(prompt)
+        else:
+            reply = "" if EMPTY_TRIGGER in prompt else self._compose(request, prompt)
 
         for word in reply.split(" "):
             if self._delay_seconds:
@@ -60,6 +68,13 @@ class MockProvider:
             f"[mock:{request.model}] I heard: {prompt.strip()}. "
             f"This conversation has {len(request.turns)} turns so far."
         )
+
+    def _remember(self, prompt: str) -> str:
+        """The answer to the only question that asks for JSON (see `memories/remember.py`)."""
+        latest = prompt.rpartition("LATEST MESSAGE\n")[2].strip()
+        asked = re.match(r"(?:please )?remember (?:that )?(.+)", latest, re.IGNORECASE | re.DOTALL)
+        change = {"action": "add", "number": 0, "asked": True, "private": False}
+        return json.dumps({"changes": [{**change, "fact": asked[1]}] if asked else []})
 
     def _estimate(self, request: GenerationRequest) -> int:
         characters = len(request.system) + sum(len(turn.content) for turn in request.turns)

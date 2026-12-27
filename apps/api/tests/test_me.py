@@ -389,7 +389,7 @@ async def test_quotas_report_limits_and_zero_usage(app_client: AsyncClient, clea
 
     body = (await app_client.get(QUOTAS_URL, headers=bearer(token))).json()
 
-    assert body["memories"] == {"used": 0, "limit": 1000}
+    assert body["memories"] == {"used": 0, "limit": 100}
     assert body["threads"] == {"used": 0, "limit": 500}
     # 2 GiB — the value that overflowed int4 before the column was widened.
     assert body["storage_bytes"]["limit"] == 2147483648

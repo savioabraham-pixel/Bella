@@ -174,6 +174,11 @@ CREATE INDEX ON memories USING GIN (content_tsv);
 CREATE INDEX ON memories (user_id, kind) WHERE deleted_at IS NULL;
 ```
 
+**In use since December 2026:** `content`, `source`, `source_message_id` and `sensitivity`. A person has
+at most 100 memories of up to 200 characters, and all of them go into the prompt. A correction
+overwrites the row and forgetting deletes it. The other columns and the query below wait for
+embeddings (ADR-018 in [10](10-decision-log.md)).
+
 **Retrieval query** (hybrid, ~top-8 into the prompt):
 
 ```sql

@@ -23,8 +23,8 @@ const STYLE = `
 `;
 
 /**
- * One page that opens on any phone or computer without Bella: the details and conversations
- * to read, and at the end every row as JSON, for moving to another service.
+ * One page that opens on any phone or computer without Bella: the details, memories and
+ * conversations to read, and at the end every row as JSON, for moving to another service.
  */
 export function asPage(data: ExportedData): string {
   const user = data.users?.[0] ?? {};
@@ -57,6 +57,10 @@ export function asPage(data: ExportedData): string {
     return `<h3>${text(thread.title)}</h3>${messages.join("")}`;
   });
 
+  const memories = inOrder(data.memories ?? [], "created_at").map(
+    (memory) => `<li>${text(memory.content)}</li>`,
+  );
+
   return `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -67,6 +71,8 @@ export function asPage(data: ExportedData): string {
 <p>Everything Bella holds about you on ${when(new Date())}.</p>
 <h2>About you</h2>
 <dl>${details.join("")}</dl>
+<h2>What Bella remembers about you</h2>
+${memories.length ? `<ul>${memories.join("")}</ul>` : "<p>Nothing yet.</p>"}
 <h2>Your conversations</h2>
 ${conversations.join("") || "<p>None yet.</p>"}
 <h2>Every record</h2>

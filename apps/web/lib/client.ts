@@ -84,6 +84,20 @@ export interface SearchHit {
   created_at: string;
 }
 
+export interface Memory {
+  id: string;
+  content: string;
+  /** "high" is about health, grief, money and the like. */
+  sensitivity: "normal" | "high";
+  created_at: string;
+}
+
+export interface MemoryList {
+  items: Memory[];
+  limit: number;
+  paused: boolean;
+}
+
 export interface Accepted {
   message_id: string;
   assistant_message_id: string;
@@ -323,6 +337,33 @@ export const api = {
 
   deleteAccount(token: string): Promise<void> {
     return request("/me", token, { method: "DELETE" });
+  },
+
+  listMemories(token: string): Promise<MemoryList> {
+    return request("/memories", token);
+  },
+
+  updateMemory(token: string, id: string, content: string): Promise<Memory> {
+    return request(`/memories/${id}`, token, {
+      method: "PATCH",
+      body: JSON.stringify({ content }),
+    });
+  },
+
+  forgetMemory(token: string, id: string): Promise<void> {
+    return request(`/memories/${id}`, token, { method: "DELETE" });
+  },
+
+  /** A consent, so that there is a record of when it was given and taken back. */
+  setRemembering(token: string, on: boolean): Promise<void> {
+    return request("/me/consents", token, {
+      method: "POST",
+      body: JSON.stringify({
+        kind: "memory_storage",
+        version: LEGAL_VERSION,
+        granted: on,
+      }),
+    });
   },
 
   listThreads(token: string): Promise<{ items: Thread[] }> {

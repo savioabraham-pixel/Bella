@@ -84,6 +84,20 @@ describe("agreeing to the privacy notice and the terms", () => {
   });
 });
 
+it("switches remembering off as a consent that is taken back", async () => {
+  fetchMock.mockImplementation(async () => json({}, 201));
+
+  await api.setRemembering(tokenFor("ann", 1), false);
+
+  const [url, init] = fetchMock.mock.calls[0] ?? [];
+  expect(url).toMatch(/\/me\/consents$/);
+  expect(JSON.parse(init?.body as string)).toEqual({
+    kind: "memory_storage",
+    version: LEGAL_VERSION,
+    granted: false,
+  });
+});
+
 describe("coming back", () => {
   const agreed = ["privacy", "terms"].map((kind) => ({
     kind,

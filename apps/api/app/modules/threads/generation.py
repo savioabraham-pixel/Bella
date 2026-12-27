@@ -34,6 +34,7 @@ from app.core.redis import get_redis
 from app.db.models.conversations import Message, Thread
 from app.db.models.identity import Profile, User
 from app.db.session import session_for_user
+from app.modules.memories.remember import maybe_remember
 from app.modules.threads import stream
 from app.modules.threads.prompt import (
     active_template,
@@ -405,11 +406,14 @@ async def _generate_detached(
             message="Something went wrong on our side.",
         )
     else:
-        # The reader already has the reply. Naming and compressing are each worth a model
-        # call; neither is worth making someone wait, or worth failing the reply over.
+        # The reader already has the reply. Naming, compressing and remembering are each worth a
+        # model call; none is worth making someone wait, or worth failing the reply over.
         try:
             await maybe_title_thread(settings, user_id=user_id, thread_id=thread_id)
             await maybe_summarise(settings, user_id=user_id, thread_id=thread_id)
+            await maybe_remember(
+                settings, user_id=user_id, thread_id=thread_id, upto_seq=message.seq - 1
+            )
         except Exception as exc:
             logger.exception("after_reply_failed", error_type=type(exc).__name__)
     finally:

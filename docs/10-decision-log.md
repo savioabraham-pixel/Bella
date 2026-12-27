@@ -176,6 +176,19 @@ voice. Each returns together with the feature behind it.
 
 ---
 
+**ADR-018 — All of a person's memories go into the prompt, up to 100**
+
+ADR-011 wants the relevant ones picked by embedding. A hundred short lines cost little to send, none
+is missed, and no second model is needed. After each reply the model proposes what to add, correct
+or forget. The code then refuses to store anything marked private, or to forget anything, unless the
+person asked. A correction overwrites the old line and forgetting deletes it, so My Memory shows
+everything there is.
+*Cost:* one more model call per message, and no record of what a memory used to say. Whether a fact
+is private is still the model's judgement.
+*Reconsider if:* somebody needs more than 100, or the extra calls show up in the bill.
+
+---
+
 ## Open questions for the owner
 
 1. **Who owns this going forward?** The stack in [03](03-tech-stack.md) assumes at least one

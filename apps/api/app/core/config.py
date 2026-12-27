@@ -137,6 +137,7 @@ class Settings(BaseSettings):
     # only fits the answer can come back empty.
     llm_summary_max_output_tokens: int = 1024
     llm_title_max_output_tokens: int = 256
+    llm_memory_max_output_tokens: int = 2048
 
     # Generations left unfinished by a process that died. Swept at startup, and only
     # once they are older than a generation could legitimately take — otherwise one replica

@@ -119,7 +119,7 @@ no consent record. That is the most serious compliance gap. Required:
 | Access / portability | `GET /me/export`, which the web app saves as one HTML page with the raw records inside | Immediate |
 | Erasure | `DELETE /me` → hard delete + cascade; audit rows retained under legal basis, under an id that no longer belongs to anybody | Immediate |
 | Rectification | Edit any memory or profile field in-app | Immediate |
-| Restriction | Pause memory writes without deleting | Immediate |
+| Restriction | A switch in My Memory stops new memories without deleting any | Immediate |
 | Objection | Opt out of extraction, keeping only explicit "remember this" | Immediate |
 
 Erasure must also cover: GCS objects, Redis keys, provider-side logs where the provider offers
@@ -135,7 +135,7 @@ app signs people in through the same Firebase project.
 | Data | Default | Configurable |
 |---|---|---|
 | Messages | Forever | 30 / 90 / 365 days / forever |
-| Memories | Until deleted; unreferenced non-pinned decay at 180 days | Yes |
+| Memories | Until deleted | No |
 | Uploaded files | 90 days | 30 / 90 / forever |
 | Recordings | 30 days | Yes |
 | TTS cache | 30 days | No |

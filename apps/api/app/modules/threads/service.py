@@ -178,8 +178,8 @@ async def tokens_used_today(db: AsyncSession, user_id: uuid.UUID) -> int:
     Summed from the rows that record them, over a rolling window, so there is no counter to
     drift and no reset job to forget.
 
-    shortcut: titles and summaries are not counted, they are at most one small call per
-    reply; record their usage when a bill has to add up exactly.
+    shortcut: titles, summaries and remembering are not counted, and can come to about as much
+    again; record their usage when a bill has to add up exactly.
     """
     used = await db.execute(
         select(

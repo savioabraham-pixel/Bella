@@ -141,11 +141,13 @@ every 15 s keeps proxies from closing the connection.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/memories?kind=&q=&cursor=` | The "My Memory" screen — real data, not a promise |
-| POST | `/memories` | Explicit "remember this" |
-| PATCH/DELETE | `/memories/{id}` | Edit, pin, correct, delete |
-| POST | `/memories/{id}/pin` | Never decays |
-| GET | `/memories/{id}/provenance` | Which message produced this fact |
+| GET | `/memories` | Everything Bella remembers, newest first, with the limit and whether remembering is off |
+| PATCH | `/memories/{id}` | Correct the text |
+| DELETE | `/memories/{id}` | Forget it for good |
+
+New memories come only from the conversation. To switch remembering off or on, post a
+`memory_storage` consent to `/me/consents`. Pinning and showing which message a memory came from are
+not built.
 
 Extraction is server-side and model-driven, replacing the substring test in
 `detectMemoryRequest()` (finding M4). The user sees, edits and deletes everything Bella

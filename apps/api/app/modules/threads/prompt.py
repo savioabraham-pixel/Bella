@@ -28,19 +28,14 @@ from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.models.conversations import Message
 from app.db.models.identity import Profile, Relationship, User
-from app.db.models.memory import Memory
 from app.db.models.system import PromptVersion
+from app.modules.memories.service import is_paused, load_memories, memory_limit
 from app.providers.base import Turn
 from app.providers.tokens import estimate_tokens, estimate_turn_tokens
 
 logger = get_logger(__name__)
 
 PROMPT_NAME = "bella.system"
-
-# Memories are ranked and retrieved properly in Phase 4. Until then the most recent handful
-# is a better answer than none, and far better than the legacy behaviour of concatenating
-# every memory the user had into the prompt on every single turn.
-_MEMORY_LIMIT = 20
 
 _environment = SandboxedEnvironment(trim_blocks=True, lstrip_blocks=True, autoescape=False)
 
@@ -75,7 +70,7 @@ def render(template: str, **variables: object) -> str:
         raise PromptUnavailableError from exc
 
 
-def _local_time(timezone: str) -> str:
+def local_time(timezone: str) -> str:
     """The legacy client computed this in the browser and got DST wrong twice a year."""
     try:
         zone = ZoneInfo(timezone)
@@ -106,18 +101,7 @@ async def build_system_prompt(
         .all()
     )
 
-    memories = (
-        (
-            await db.execute(
-                select(Memory.content)
-                .where(Memory.user_id == user.id)
-                .order_by(Memory.created_at.desc())
-                .limit(_MEMORY_LIMIT)
-            )
-        )
-        .scalars()
-        .all()
-    )
+    memories = await load_memories(db, user.id)
 
     addressed_name = (profile.preferred_name if profile else None) or "there"
 
@@ -128,7 +112,7 @@ async def build_system_prompt(
         bio=profile.bio if profile else None,
         pronunciation=profile.pronunciation if profile else None,
         pronouns=profile.pronouns if profile else None,
-        local_time=_local_time(user.timezone),
+        local_time=local_time(user.timezone),
         timezone=user.timezone,
         relationships=[
             {
@@ -141,7 +125,10 @@ async def build_system_prompt(
         # Names only, here and above. What makes a topic sensitive — a bereavement, an illness — is
         # exactly what must not be restated back into the prompt.
         sensitive_topics=[row.name for row in relationships if row.sensitivity == "high"],
-        memories=list(memories),
+        memories=[row.content for row in memories if row.sensitivity != "high"],
+        private_memories=[row.content for row in memories if row.sensitivity == "high"],
+        memory_paused=await is_paused(db, user.id),
+        memory_full=len(memories) >= await memory_limit(db, user.id),
         conversation_summary=conversation_summary,
     )
 

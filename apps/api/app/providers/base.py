@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Literal, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, runtime_checkable
 
 TurnRole = Literal["user", "assistant"]
 
@@ -36,6 +36,8 @@ class GenerationRequest:
     model: str
     max_output_tokens: int
     temperature: float
+    # Set when the answer is for code to read: JSON of this shape instead of prose.
+    json_schema: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)

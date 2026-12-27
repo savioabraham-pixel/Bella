@@ -54,14 +54,19 @@ class GeminiProvider:
         self._transport = transport
 
     def _payload(self, request: GenerationRequest) -> dict[str, Any]:
+        # No temperature: current Gemini models ignore it, and later ones may refuse it.
+        config: dict[str, Any] = {"maxOutputTokens": request.max_output_tokens}
+        if request.json_schema is not None:
+            config["responseFormat"] = {
+                "text": {"mimeType": "APPLICATION_JSON", "schema": request.json_schema}
+            }
         return {
             "system_instruction": {"parts": [{"text": request.system}]},
             "contents": [
                 {"role": _ROLE_MAP[turn.role], "parts": [{"text": turn.content}]}
                 for turn in request.turns
             ],
-            # No temperature: current Gemini models ignore it, and later ones may refuse it.
-            "generationConfig": {"maxOutputTokens": request.max_output_tokens},
+            "generationConfig": config,
         }
 
     async def stream(self, request: GenerationRequest) -> AsyncIterator[Delta]:

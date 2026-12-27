@@ -59,8 +59,8 @@ Each image is built from its own Dockerfile and can be built independently.
 
 ## Use the real model
 
-By default a test model inside the API repeats your message back. To talk to Gemini, put your key
-in `.env`:
+By default a test model inside the API repeats your message back. It remembers a message only if it
+starts with "remember". To talk to Gemini, put your key in `.env`:
 
 ```bash
 LLM_API_KEY=your-key
@@ -271,12 +271,12 @@ comma-separated value works in compose files; a JSON array is still accepted.
 
 ## Current state
 
-Sessions, profiles, relationships, conversations with streamed replies, and search are built. The
-web app covers registration, chat and search; preferences and relationships are API-only so far.
-Memory, files, voice and tools have database tables but no endpoints. `app/api/v1/router.py`
-shows what is mounted and what comes in which phase.
+Sessions, profiles, relationships, conversations with streamed replies, search and memory are built.
+The web app covers registration, chat, search and My Memory; preferences and relationships are
+API-only so far. Files, voice and tools have database tables but no endpoints.
+`app/api/v1/router.py` shows what is mounted and what comes in which phase.
 
-Nothing is deployed yet. There is no Terraform or staging, and the browser has only the test sign-in.
+Nothing is deployed yet, and there is no Terraform or staging.
 [docs/11-status.md](docs/11-status.md) compares the work with the roadmap, as of August 2026.
 
 ## The previous application
