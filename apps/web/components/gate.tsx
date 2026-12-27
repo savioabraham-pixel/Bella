@@ -5,7 +5,7 @@ import { useEffect, useState, type FocusEvent, type FormEvent } from "react";
 import { MINIMUM_AGE, ageOn } from "@/lib/age";
 import { prepareGoogle, type FirebaseSettings } from "@/lib/google";
 import type { Identity } from "@/lib/identity";
-import { fits, isFull, isName, type DatePart } from "@/lib/signup";
+import { GENDERS, fits, isFull, nameProblem, type DatePart } from "@/lib/signup";
 import { Seal } from "@/components/seal";
 
 /**
@@ -60,11 +60,6 @@ type Form = typeof EMPTY;
 /** By the id of the field to go back to. */
 type Errors = Partial<Record<keyof Form, string>>;
 
-const nameProblem = (name: string, whenMissing: string) => {
-  if (!name.trim()) return whenMissing;
-  if (!isName(name)) return "Use letters, spaces, hyphens and apostrophes only";
-};
-
 function problemsWith(form: Form, asksMobile: boolean): Errors {
   const errors: Errors = {
     firstName: nameProblem(form.firstName, "Enter your first name"),
@@ -111,7 +106,7 @@ function LegalLink({ to, children }: { to: string; children: string }) {
   );
 }
 
-function Problem({ id, children }: { id: string; children?: string }) {
+export function Problem({ id, children }: { id: string; children?: string }) {
   if (!children) return null;
   return (
     <p id={`${id}-problem`} className="mt-1.5 text-sm text-danger">
@@ -377,10 +372,11 @@ export function Gate({
                   <option value="" disabled>
                     Choose
                   </option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="non_binary">Non-binary</option>
-                  <option value="prefer_not">Prefer not to say</option>
+                  {Object.entries(GENDERS).map(([value, text]) => (
+                    <option key={value} value={value}>
+                      {text}
+                    </option>
+                  ))}
                 </select>
                 <Problem id="gender">{errors.gender}</Problem>
               </div>

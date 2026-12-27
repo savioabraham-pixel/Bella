@@ -17,11 +17,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.db.models.identity import RELATION_KINDS
+from app.db.models.identity import RELATION_KINDS, REPLY_LANGUAGES
 from app.db.models.system import CONSENT_KINDS
 
 Theme = Literal["light", "dark", "system"]
 RetentionDays = Literal[30, 90, 365]
+ReplyLanguage = Literal["en", "bn", "hi", "mr"]
 Relation = Literal["spouse", "child", "parent", "sibling", "friend", "colleague", "other"]
 Sensitivity = Literal["normal", "high"]
 ConsentKind = Literal[
@@ -40,6 +41,7 @@ def _assert_matches_database(name: str, literal: object, allowed: tuple[str, ...
 
 
 _assert_matches_database("Relation", Relation, RELATION_KINDS)
+_assert_matches_database("ReplyLanguage", ReplyLanguage, tuple(REPLY_LANGUAGES))
 _assert_matches_database("ConsentKind", ConsentKind, CONSENT_KINDS)
 
 Name = Annotated[str, Field(min_length=1, max_length=200)]
@@ -154,6 +156,7 @@ class PreferencesResponse(BaseModel):
     hands_free: bool
     notifications_enabled: bool
     location_enabled: bool
+    reply_language: ReplyLanguage | None
     message_retention_days: RetentionDays | None
 
 
@@ -167,7 +170,8 @@ class PreferencesUpdate(BaseModel):
     hands_free: bool | None = None
     notifications_enabled: bool | None = None
     location_enabled: bool | None = None
-    # null is meaningful here: it means "keep messages forever".
+    # null is meaningful in these two: "the language I write in" and "keep messages forever".
+    reply_language: ReplyLanguage | None = None
     message_retention_days: RetentionDays | None = None
 
 

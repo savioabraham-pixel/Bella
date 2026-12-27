@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   ApiError,
@@ -15,12 +15,15 @@ import {
 import { asPage, saveFile } from "@/lib/export";
 import { googleIdentity, type FirebaseSettings } from "@/lib/google";
 import { forgetTestIdentity, testIdentity, type Identity } from "@/lib/identity";
+import { LANGUAGES, type Language } from "@/lib/language";
 import { AccountMenu } from "@/components/account-menu";
 import { Gate, type Registration } from "@/components/gate";
 import { Composer } from "@/components/composer";
 import { DeleteAccount } from "@/components/delete-account";
+import { Feedback, NO_FEEDBACK } from "@/components/feedback";
 import { MessageList } from "@/components/message-list";
 import { MyMemory } from "@/components/my-memory";
+import { MyProfile } from "@/components/my-profile";
 import { Sidebar } from "@/components/sidebar";
 import { Topbar } from "@/components/topbar";
 import { Icon } from "@/components/icon";
@@ -52,10 +55,6 @@ export function ChatShell({ firebase }: { firebase: FirebaseSettings | null }) {
   );
 }
 
-/** The menu that led to a dialog has closed, and took the button that was pressed along. */
-const backToAccount = () =>
-  requestAnimationFrame(() => document.getElementById("open-account")?.focus());
-
 /** The API takes no more in one message. */
 const MESSAGE_LENGTH = 32_000;
 
@@ -84,14 +83,16 @@ function Shell({
   const [threadId, setThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ReactNode>(null);
+  const [language, setLanguage] = useState<Language | null>();
 
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [deleting, setDeleting] = useState<Thread | null>(null);
-  const [leaving, setLeaving] = useState(false);
-  const [remembering, setRemembering] = useState(false);
+  /** What was opened from the account menu. */
+  const [dialog, setDialog] = useState<"profile" | "memory" | "feedback" | "leave">();
+  const [feedback, setFeedback] = useState(NO_FEEDBACK);
 
   // Aborts the reader, not the generation. Stopping is a separate, explicit API call —
   // closing a laptop lid should not discard an answer that is already being paid for.
@@ -228,6 +229,47 @@ function Shell({
   );
 
   // ── account ────────────────────────────────────────────────────────────────
+  const closeDialog = useCallback(() => {
+    setDialog(undefined);
+    // The menu that led to it has closed, and took the button that was pressed along.
+    requestAnimationFrame(() => document.getElementById("open-account")?.focus());
+  }, []);
+
+  const rename = useCallback(
+    (preferred_name: string | null) => {
+      // As stored, because the token in there may have been renewed since.
+      const current = readSession();
+      if (current) enter({ ...current, user: { ...current.user, preferred_name } });
+    },
+    [enter],
+  );
+
+  // Without an answer the button stays away, because it would show a guess.
+  useEffect(() => {
+    if (session) api.readLanguage(session.token).then(setLanguage, () => undefined);
+  }, [session]);
+
+  const pickLanguage = useCallback(
+    async (next: Language | null) => {
+      if (!session) return;
+      setLanguage(next);
+      try {
+        await api.pickLanguage(session.token, next);
+        setNotice(
+          next ? (
+            <span lang={next}>{LANGUAGES[next].line}</span>
+          ) : (
+            "From now on I’ll reply in the language you write in."
+          ),
+        );
+      } catch (caught) {
+        setLanguage(language);
+        handle(caught);
+      }
+    },
+    [session, language, handle],
+  );
+
   const downloadData = useCallback(async () => {
     if (!session) return;
     const page = asPage(await api.exportData(session.token));
@@ -574,7 +616,9 @@ function Shell({
           onSummarise={summarise}
         >
           <AccountMenu
-            onMemory={() => setRemembering(true)}
+            onProfile={() => setDialog("profile")}
+            onMemory={() => setDialog("memory")}
+            onFeedback={() => setDialog("feedback")}
             onSignOut={signOut}
             onSwitchAccount={notYou}
             onDownload={() => {
@@ -584,7 +628,7 @@ function Shell({
                 handle,
               );
             }}
-            onDeleteAccount={() => setLeaving(true)}
+            onDeleteAccount={() => setDialog("leave")}
           />
         </Topbar>
 
@@ -594,6 +638,8 @@ function Shell({
           userName={session.user.preferred_name}
           onRegenerate={regenerate}
           onCopy={(content) => void navigator.clipboard?.writeText(content)}
+          language={language}
+          onLanguage={pickLanguage}
         />
 
         {/* Said once when it changes. The words themselves would be read out in pieces. */}
@@ -632,24 +678,23 @@ function Shell({
         />
       )}
 
-      {leaving && (
+      {dialog === "profile" && (
+        <MyProfile token={session.token} onSaved={rename} onClose={closeDialog} />
+      )}
+      {dialog === "memory" && <MyMemory token={session.token} onClose={closeDialog} />}
+      {dialog === "feedback" && (
+        <Feedback
+          token={session.token}
+          draft={feedback}
+          onDraft={setFeedback}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === "leave" && (
         <DeleteAccount
           onDownload={downloadData}
           onDelete={deleteAccount}
-          onClose={() => {
-            setLeaving(false);
-            backToAccount();
-          }}
-        />
-      )}
-
-      {remembering && (
-        <MyMemory
-          token={session.token}
-          onClose={() => {
-            setRemembering(false);
-            backToAccount();
-          }}
+          onClose={closeDialog}
         />
       )}
 

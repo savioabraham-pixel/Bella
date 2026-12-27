@@ -73,9 +73,16 @@ The third line removes the installed packages, because old ones would hide the n
 
 ## What works
 
-You can hold several conversations, and rename, delete, search or summarise them. Replies appear word by word. You can stop one or try the newest again, and a dropped connection picks up where it left off. Bella names each conversation herself and condenses the older part of a long one. She also remembers what matters about you from one conversation to the next. My Memory, in My Account, shows all of it, and you can correct it, delete it or stop her there. Each person has a daily limit on model use. My Account, at the top right, has a download of everything Bella holds about you, and a button that deletes your account.
+You can hold several conversations, and rename, delete, search or summarise them. Replies appear word by word. You can stop one or try the newest again, and a dropped connection picks up where it left off. Bella names each conversation herself and condenses the older part of a long one. She also remembers what matters about you from one conversation to the next. The button with the globe, under her newest reply, sets the language she answers in: English, Bengali, Hindi, Marathi, or whichever you write in. The test model ignores it. Each person has a daily limit on model use.
 
-The API can also store preferences and the people in your life, but there is no screen for them yet.
+My Account, at the top right, has:
+
+- My Profile, where you can correct your name, gender and date of birth
+- My Memory, which shows everything Bella remembers and lets you correct it, delete it or stop her
+- a form for feedback, which goes to whoever runs Bella by email. On your own computer [a test mailbox catches it](DEVELOPMENT.md#where-feedback-goes)
+- a download of everything Bella holds about you, and a button that deletes your account
+
+The API can also store the people in your life and a few more preferences, but there is no screen for them yet.
 
 Still to come:
 

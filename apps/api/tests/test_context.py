@@ -19,7 +19,8 @@ from app.providers.base import Turn
 from app.providers.tokens import estimate_prompt_tokens, estimate_tokens
 from tests.test_auth import bearer
 from tests.test_generation import reply_to
-from tests.test_me import token_for
+from tests.test_me import PREFERENCES_URL, token_for
+from tests.test_memories import prompt_for
 from tests.test_threads import make_thread
 
 THREADS_URL = "/v1/threads"
@@ -333,3 +334,35 @@ async def test_a_generation_still_in_flight_is_left_alone(
         )
     ).scalar_one()
     assert status == "streaming"
+
+
+# ── the language button ───────────────────────────────────────────────────────
+@pytest.mark.integration
+async def test_the_language_picked_has_the_last_word(
+    app_client: AsyncClient, clean_db: None, admin_conn: AsyncConnection
+) -> None:
+    token = await token_for(app_client, "fb_lang_prompt", name="Asha")
+    as_addressed = "- Reply in the language you were addressed in."
+
+    lines = (await prompt_for(admin_conn)).splitlines()
+    assert as_addressed in lines
+    assert not any(line.startswith("REPLY LANGUAGE") for line in lines)
+
+    for code, name, hint in (
+        ("en", "English", None),
+        ("bn", "Bengali", "আপনি"),
+        ("hi", "Hindi", "आप."),
+        ("mr", "Marathi", "तुम्ही"),
+    ):
+        body = {"reply_language": code}
+        await app_client.patch(PREFERENCES_URL, headers=bearer(token), json=body)
+        prompt = await prompt_for(admin_conn)
+
+        rules, instruction = prompt.split("\n\nREPLY LANGUAGE: ")
+        assert as_addressed not in rules
+        assert instruction.startswith(
+            f"{name.upper()}\nthere picked {name} with the language button."
+        )
+        # Only the guide for that language, so that no other one pulls her away from it.
+        for other in ("আপনি", "आप.", "तुम्ही"):
+            assert (other in instruction) == (other == hint)

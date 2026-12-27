@@ -1520,6 +1520,52 @@
           }
         }
       }
+    },
+    "/v1/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Send feedback about Bella",
+        "operationId": "send_feedback_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BellaAccessToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1689,6 +1735,46 @@
           "healthy"
         ],
         "title": "DependencyStatus"
+      },
+      "FeedbackCreate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "broken",
+              "improve",
+              "idea",
+              "praise"
+            ],
+            "title": "Kind"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "content"
+        ],
+        "title": "FeedbackCreate"
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference"
+        ],
+        "title": "FeedbackResponse"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2049,6 +2135,23 @@
             "type": "boolean",
             "title": "Location Enabled"
           },
+          "reply_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "bn",
+                  "hi",
+                  "mr"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Language"
+          },
           "message_retention_days": {
             "anyOf": [
               {
@@ -2075,6 +2178,7 @@
           "hands_free",
           "notifications_enabled",
           "location_enabled",
+          "reply_language",
           "message_retention_days"
         ],
         "title": "PreferencesResponse"
@@ -2162,6 +2266,23 @@
               }
             ],
             "title": "Location Enabled"
+          },
+          "reply_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "bn",
+                  "hi",
+                  "mr"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Language"
           },
           "message_retention_days": {
             "anyOf": [

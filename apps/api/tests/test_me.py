@@ -250,6 +250,25 @@ async def test_preferences_round_trip(app_client: AsyncClient, clean_db: None) -
     assert reread["voice_replies"] is True
 
 
+async def test_the_language_can_be_picked_and_left_to_bella_again(
+    app_client: AsyncClient, clean_db: None
+) -> None:
+    token = await token_for(app_client, "fb_lang")
+
+    for language in ("bn", "hi", "mr", "en", None):
+        patched = await app_client.patch(
+            PREFERENCES_URL, headers=bearer(token), json={"reply_language": language}
+        )
+        assert patched.status_code == 200
+        reread = (await app_client.get(PREFERENCES_URL, headers=bearer(token))).json()
+        assert reread["reply_language"] == language
+
+    refused = await app_client.patch(
+        PREFERENCES_URL, headers=bearer(token), json={"reply_language": "fr"}
+    )
+    assert refused.status_code == 422
+
+
 async def test_preferences_reject_an_invalid_theme(app_client: AsyncClient, clean_db: None) -> None:
     token = await token_for(app_client, "fb_prefs3")
 

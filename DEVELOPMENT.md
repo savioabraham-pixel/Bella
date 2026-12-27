@@ -81,6 +81,23 @@ the prompt, and bills your key. Delete `compose.override.yaml` and run `make up`
 
 ---
 
+## Where feedback goes
+
+Feedback is stored in the `feedback` table and then mailed to `FEEDBACK_EMAIL`. On your computer
+Mailpit catches the mail, so nothing leaves it: open http://localhost:8025.
+
+A server needs `FEEDBACK_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD`.
+`.env.example` says what to enter for Gmail. A mail that cannot be sent is not tried again: the
+feedback stays in the table, and the log has `feedback_not_mailed` with its reference. To read what
+is stored, run `make shell-db` and then:
+
+```sql
+SELECT 'FB-' || upper(right(id::text, 8)) AS reference, kind, content, created_at
+FROM feedback ORDER BY created_at DESC;
+```
+
+---
+
 ## Use real Google sign-in
 
 By default **Continue with Google** makes a test account and never contacts Google. For real
@@ -271,9 +288,10 @@ comma-separated value works in compose files; a JSON array is still accepted.
 
 ## Current state
 
-Sessions, profiles, relationships, conversations with streamed replies, search and memory are built.
-The web app covers registration, chat, search and My Memory; preferences and relationships are
-API-only so far. Files, voice and tools have database tables but no endpoints.
+Sessions, profiles, relationships, conversations with streamed replies, search, memory and feedback
+are built. The web app covers registration, chat, search, My Profile, My Memory, the reply language
+and feedback; relationships and the other preferences are API-only so far. Files, voice and tools
+have database tables but no endpoints.
 `app/api/v1/router.py` shows what is mounted and what comes in which phase.
 
 Nothing is deployed yet, and there is no Terraform or staging.

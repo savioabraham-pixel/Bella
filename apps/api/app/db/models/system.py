@@ -38,6 +38,7 @@ CONSENT_KINDS = (
     "analytics",
     "marketing",
 )
+FEEDBACK_KINDS = ("broken", "improve", "idea", "praise")
 DATA_REQUEST_KINDS = ("export", "deletion", "rectification")
 DATA_REQUEST_STATUSES = ("pending", "processing", "completed", "rejected", "cancelled")
 
@@ -151,6 +152,31 @@ class Consent(Base, UUIDPrimaryKeyMixin):
         CheckConstraint(f"kind IN {CONSENT_KINDS}", name="kind_valid"),
         Index("ix_consents_user_kind", "user_id", "kind", text("granted_at DESC")),
     )
+
+
+class Feedback(Base, UUIDPrimaryKeyMixin):
+    """What people send about Bella herself."""
+
+    __tablename__ = "feedback"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        CheckConstraint(f"kind IN {FEEDBACK_KINDS}", name="kind_valid"),
+        Index("ix_feedback_user_created", "user_id", "created_at"),
+    )
+
+    @property
+    def reference(self) -> str:
+        """To quote in a mail. From the end of the id, because it can begin with the time."""
+        return f"FB-{self.id.hex[-8:].upper()}"
 
 
 class AuditLog(Base):

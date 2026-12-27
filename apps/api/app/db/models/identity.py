@@ -44,6 +44,8 @@ SENSITIVITY_LEVELS = ("normal", "high")
 THEMES = ("light", "dark", "system")
 RELATION_KINDS = ("spouse", "child", "parent", "sibling", "friend", "colleague", "other")
 RETENTION_DAYS = (30, 90, 365)
+# By the name that the prompt uses.
+REPLY_LANGUAGES = {"en": "English", "bn": "Bengali", "hi": "Hindi", "mr": "Marathi"}
 MEMORIES_LIMIT = 100
 
 
@@ -278,6 +280,9 @@ class UserPreferences(Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
 
+    # What somebody picked with the language button. NULL means the language they write in.
+    reply_language: Mapped[str | None] = mapped_column(String(2))
+
     # NULL means "keep forever", which is the default and the reverse of the legacy
     # behaviour where closing a tab destroyed the conversation (finding H2).
     message_retention_days: Mapped[int | None] = mapped_column(Integer)
@@ -292,6 +297,7 @@ class UserPreferences(Base):
             f"message_retention_days IS NULL OR message_retention_days IN {RETENTION_DAYS}",
             name="retention_valid",
         ),
+        CheckConstraint(f"reply_language IN {tuple(REPLY_LANGUAGES)}", name="reply_language_valid"),
     )
 
 

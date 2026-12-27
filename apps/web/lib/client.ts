@@ -11,6 +11,7 @@
  */
 
 import type { ExportedData } from "@/lib/export";
+import type { Language } from "@/lib/language";
 import { LEGAL_VERSION } from "@/lib/legal";
 
 /**
@@ -96,6 +97,24 @@ export interface MemoryList {
   items: Memory[];
   limit: number;
   paused: boolean;
+}
+
+export interface Profile {
+  display_id: string;
+  email: string | null;
+  phone_e164: string | null;
+  created_at: string;
+  full_name: string | null;
+  preferred_name: string | null;
+  gender: string | null;
+  date_of_birth: string | null;
+}
+
+export interface Consent {
+  kind: string;
+  version: string;
+  granted: boolean;
+  granted_at: string;
 }
 
 export interface Accepted {
@@ -215,6 +234,10 @@ async function request<T>(
   const response = await authorizedFetch(path, token, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
+  }).catch((caught: unknown) => {
+    // What `fetch` throws without a connection reads "Failed to fetch", or worse.
+    if (!(caught instanceof TypeError)) throw caught;
+    throw new Error("Bella cannot be reached. Check your connection and try again.");
   });
 
   if (!response.ok) {
@@ -279,9 +302,7 @@ export const api = {
       });
       if (!session.user.onboarding_complete) return null;
 
-      const { items } = await request<{
-        items: { kind: string; version: string; granted: boolean }[];
-      }>("/me/consents", session.access_token);
+      const items = await api.listConsents(session.access_token);
       const agreed = LEGAL_KINDS.every((kind) =>
         items.some((c) => c.kind === kind && c.granted && c.version === LEGAL_VERSION),
       );
@@ -324,11 +345,41 @@ export const api = {
     }
   },
 
-  updateProfile(
-    token: string,
-    patch: Record<string, string | null>,
-  ): Promise<{ preferred_name: string | null }> {
+  readProfile(token: string): Promise<Profile> {
+    return request("/me", token);
+  },
+
+  updateProfile(token: string, patch: Record<string, string | null>): Promise<Profile> {
     return request("/me", token, { method: "PATCH", body: JSON.stringify(patch) });
+  },
+
+  /** The newest answer to each kind of consent. */
+  async listConsents(token: string): Promise<Consent[]> {
+    return (await request<{ items: Consent[] }>("/me/consents", token)).items;
+  },
+
+  /** Null means the language the person writes in. */
+  async readLanguage(token: string): Promise<Language | null> {
+    type Preferences = { reply_language: Language | null };
+    return (await request<Preferences>("/me/preferences", token)).reply_language;
+  },
+
+  pickLanguage(token: string, language: Language | null): Promise<void> {
+    return request("/me/preferences", token, {
+      method: "PATCH",
+      body: JSON.stringify({ reply_language: language }),
+    });
+  },
+
+  sendFeedback(
+    token: string,
+    kind: string,
+    content: string,
+  ): Promise<{ reference: string }> {
+    return request("/feedback", token, {
+      method: "POST",
+      body: JSON.stringify({ kind, content }),
+    });
   },
 
   exportData(token: string): Promise<ExportedData> {

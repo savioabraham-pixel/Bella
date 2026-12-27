@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import rehypeSanitize from "rehype-sanitize";
 
 import type { Message } from "@/lib/client";
+import { LANGUAGES, type Language } from "@/lib/language";
 import { Icon } from "@/components/icon";
 import { Seal } from "@/components/seal";
 
@@ -23,7 +24,37 @@ function Markdown({ children }: { children: string }) {
 const ACTION =
   "flex min-h-7 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-ink-2 transition-colors hover:bg-bubble hover:text-ink pointer-coarse:min-h-9 pointer-coarse:px-3 [&_svg]:size-3.5";
 
-function Welcome({ userName }: { userName: string | null }) {
+/** What Bella replies in, whatever the person writes in. */
+interface LanguageChoice {
+  /** Null leaves it to Bella. Undefined means that the choice is not known (yet). */
+  language: Language | null | undefined;
+  onLanguage: (language: Language | null) => void;
+}
+
+function LanguageButton({ language, onLanguage }: LanguageChoice) {
+  if (language === undefined) return null;
+  return (
+    <span className="relative flex items-center text-ink-2 [&_svg]:pointer-events-none [&_svg]:absolute [&_svg]:left-2 [&_svg]:size-3.5">
+      <select
+        className={`${ACTION} field-sizing-content appearance-none pl-7 pointer-coarse:pl-7`}
+        aria-label="Language of Bella’s replies"
+        title="Bella writes in this language"
+        value={language ?? ""}
+        onChange={(event) => onLanguage((event.target.value || null) as Language | null)}
+      >
+        <option value="">Language: automatic</option>
+        {Object.entries(LANGUAGES).map(([code, { name }]) => (
+          <option key={code} value={code} lang={code}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <Icon name="globe" />
+    </span>
+  );
+}
+
+function Welcome({ userName, ...choice }: { userName: string | null } & LanguageChoice) {
   return (
     <div className="grid flex-1 place-content-center justify-items-center gap-6 overflow-y-auto p-6 text-center">
       <Seal size={72} />
@@ -33,6 +64,7 @@ function Welcome({ userName }: { userName: string | null }) {
         </h2>
         <p className="mt-3 text-ink-2">What would you like to talk about?</p>
       </div>
+      <LanguageButton {...choice} />
     </div>
   );
 }
@@ -43,13 +75,14 @@ export function MessageList({
   userName,
   onRegenerate,
   onCopy,
+  ...choice
 }: {
   messages: Message[];
   streamingId: string | null;
   userName: string | null;
   onRegenerate: (messageId: string) => void;
   onCopy: (content: string) => void;
-}) {
+} & LanguageChoice) {
   const box = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
   // Keep the newest words in view, until the reader scrolls up to read something else.
@@ -71,7 +104,7 @@ export function MessageList({
     return () => observer.disconnect();
   }, [following, isEmpty]);
 
-  if (isEmpty) return <Welcome userName={userName} />;
+  if (isEmpty) return <Welcome userName={userName} {...choice} />;
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -178,7 +211,7 @@ export function MessageList({
                   </div>
 
                   {!thinking && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {copy}
                       {canRetry && (
                         <button
@@ -189,6 +222,7 @@ export function MessageList({
                           Try again
                         </button>
                       )}
+                      {isLast && <LanguageButton {...choice} />}
                       {message.status === "cancelled" && !isBlank && (
                         <span className="px-1 text-xs text-ink-2">Stopped</span>
                       )}

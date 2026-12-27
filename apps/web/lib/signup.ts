@@ -7,6 +7,18 @@ const NAME = /^[\p{M}\u{200c}\u{200d} .'’-]*\p{L}[\p{L}\p{M}\u{200c}\u{200d} .
 
 export const isName = (text: string) => NAME.test(text);
 
+export function nameProblem(name: string, whenMissing: string): string | undefined {
+  if (!name.trim()) return whenMissing;
+  if (!isName(name)) return "Use letters, spaces, hyphens and apostrophes only";
+}
+
+export const GENDERS = {
+  female: "Female",
+  male: "Male",
+  non_binary: "Non-binary",
+  prefer_not: "Prefer not to say",
+};
+
 /** Whatever may still grow into a day, a month or a year. */
 const DATE_PARTS = {
   birthDay: /^(0?[1-9]?|[12]\d|3[01])$/,

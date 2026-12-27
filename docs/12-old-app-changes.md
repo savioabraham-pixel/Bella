@@ -30,14 +30,14 @@ The new app has these by design:
 | 2 | Consent tick box, privacy notice, over-18 check | At sign-up, with a draft text that the owner still has to approve. People who are moved from the old app must be asked too | 2, 7 |
 | 3 | Deleting an account, and downloading your data | Done. The sign-in record in Firebase stays | 7 |
 | 4 | Moving existing accounts, conversations and memories out of the Google Sheet | Not started | 2, 4 |
-| 5 | English by default, and Bengali, Hindi or Marathi when the person writes it or picks it with a button | Bella answers in whatever language she is addressed in | 6 |
+| 5 | English by default, and Bengali, Hindi or Marathi when the person writes it or picks it with a button | The button is done, but not yet tried with the real model. Until somebody uses it, Bella answers in whatever language she is addressed in. The buttons and messages of the app itself are in English | 6 |
 | 6 | The person's own time zone | Done | 6 |
 | 7 | Looking things up on the web before answering, with sources | Missing | 5 |
 | 8 | Memory: remember, show, correct and forget | Done, but not yet tried with the real model | 4 |
 | 9 | Microphone, and spoken replies in all four languages | Missing | 5 |
 | 10 | Reading attached PDF, Word, Excel and PowerPoint files and photos | Missing | 5 |
-| 11 | My Profile with a photo, and a "match my device" theme | The theme is done. Name and details are asked at sign-up and cannot be changed in the app yet | 6 |
-| 12 | Feedback that reaches somebody | Missing | 6 |
+| 11 | My Profile with a photo, and a "match my device" theme | Done, except the photo, which needs file storage | 6 |
+| 12 | Feedback that reaches somebody | Done: stored, then emailed to the owner. A server needs its mail settings first | 6 |
 | 13 | Readable dark mode, and a layout that fits small and sideways phones | Done | 6 |
 
 Before starting on phone sign-in, read commits `584f387`, `c9dc7ae` and `f5f5ee6` on `main`. They

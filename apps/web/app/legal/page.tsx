@@ -61,6 +61,7 @@ export default function LegalPage() {
               "Your conversations, and the summaries Bella makes of long ones.",
               "What Bella remembers about you: lasting facts that you tell her, such as who is in your life and what you like. She should store facts about health, grief, money, faith and similar matters only when you ask her to. An AI model makes that choice and can be wrong, so look at My Memory now and then.",
               "Your time zone, taken from your browser each time you open Bella, so that she knows what time it is where you are.",
+              "The language Bella should reply in, if you picked one, and the feedback you send.",
               "When you signed in and with which browser. Your internet address is kept only as a scrambled code, not as the address itself.",
               "Which version of this notice you agreed to, and when.",
             ]}
@@ -79,9 +80,13 @@ export default function LegalPage() {
             Google signs you in. Google&apos;s Gemini service writes Bella&apos;s replies,
             names and summarises your conversations, and picks out what to remember. For
             this, Google receives your message, the conversation so far or a summary of
-            its older part, what Bella remembers about you, the name you want to be called
-            and your local time. Your date of birth, gender, mobile number and email
-            address are not sent with it.
+            its older part, what Bella remembers about you, the name you want to be
+            called, the language you picked and your local time. Your date of birth,
+            gender, mobile number and email address are not sent with it.
+          </p>
+          <p className="mt-3">
+            Feedback goes to Savio by email, with your name, your Bella ID and your email
+            address, so that you can get an answer. Your conversations are not sent along.
           </p>
         </Section>
 
@@ -93,23 +98,24 @@ export default function LegalPage() {
             the same happens to everything listed above.
           </p>
           <p className="mt-3">
-            Two things stay after that. A security log keeps when you signed in and when
+            Three things stay after that. A security log keeps when you signed in and when
             the account was deleted, under a random number and with your internet address
             as a scrambled code. Google&apos;s sign-in service keeps your email address,
-            your name and a link to your photo. Write to {contactLink} to have that
-            removed.
+            your name and a link to your photo. Feedback stays in the mailbox it was sent
+            to. Write to {contactLink} to have the last two removed.
           </p>
         </Section>
 
         <Section title="Your rights">
           <p>
             My Account, at the top right, has buttons to download a copy of your data and
-            to delete your account, which also withdraws your consent. My Memory, in the
-            same place, shows what Bella remembers. You can correct or delete it there,
-            and stop her from storing anything new. To have something else corrected,
-            write to {contactLink}. If you are not satisfied with the answer, you can
-            complain to the Data Protection Board of India or to the data protection
-            authority where you live.
+            to delete your account, which also withdraws your consent. In My Profile, in
+            the same place, you can correct your name, gender and date of birth. My Memory
+            shows what Bella remembers. You can correct or delete it there, and stop her
+            from storing anything new. To have something else corrected, write to{" "}
+            {contactLink}. If you are not satisfied with the answer, you can complain to
+            the Data Protection Board of India or to the data protection authority where
+            you live.
           </p>
         </Section>
 

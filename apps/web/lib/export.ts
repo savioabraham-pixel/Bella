@@ -76,7 +76,7 @@ ${memories.length ? `<ul>${memories.join("")}</ul>` : "<p>Nothing yet.</p>"}
 <h2>Your conversations</h2>
 ${conversations.join("") || "<p>None yet.</p>"}
 <h2>Every record</h2>
-<p>The same again and the rest, such as your sign-ins and what you agreed to, in a form that other programs can read.</p>
+<p>The same again and the rest, such as your sign-ins, your feedback and what you agreed to, in a form that other programs can read.</p>
 <details><summary>Show</summary><pre>${text(JSON.stringify(data, null, 2))}</pre></details>
 </html>`;
 }

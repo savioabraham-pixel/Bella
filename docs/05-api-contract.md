@@ -74,13 +74,26 @@ With real Google sign-in, anything but a verified Gmail address gets a 403 `gmai
 | POST | `/me/avatar` | Presigned avatar upload |
 | GET/POST | `/me/relationships` | Family/friends Bella may ask about |
 | PATCH/DELETE | `/me/relationships/{id}` | |
-| GET/PATCH | `/me/preferences` | Theme, voice on/off, notifications, retention |
+| GET/PATCH | `/me/preferences` | Reply language, theme, voice on/off, notifications, retention |
 | GET | `/me/quotas` | `{memories: {used, limit}, threads: {...}, storage: {...}}` |
 | GET/POST | `/me/consents` | Consent ledger |
 
 A name needs at least one letter, in any script, and may also contain spaces, full stops, hyphens
 and apostrophes. `gender` is `female`, `male`, `non_binary` or `prefer_not`. A date of birth has to
 give an age from 18 to 120. Anything else is a 422, and `details.fields` says which field it was.
+
+`reply_language` is `en`, `bn`, `hi` or `mr`. `null`, the default, means the language the person
+writes in. It counts from the next reply on.
+
+## Feedback
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/feedback` | `{kind, content}` → `{reference}`. Stored, then mailed to whoever runs Bella |
+
+`kind` is `broken`, `improve`, `idea` or `praise`, and `content` has at most 5,000 characters. After
+ten in 24 hours the answer is a 429 `feedback_limit_reached`. A failed mail is logged and does not
+change the answer.
 
 ## Threads & messages
 

@@ -25,6 +25,7 @@ from app.db.models.system import (
     Consent,
     DataRequest,
     FeatureFlag,
+    Feedback,
     PromptVersion,
     ToolInvocation,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "Consent",
     "DataRequest",
     "FeatureFlag",
+    "Feedback",
     "File",
     "FileChunk",
     "Memory",
@@ -70,4 +72,5 @@ RLS_TABLES = (
     "tool_invocations",
     "consents",
     "data_requests",
+    "feedback",
 )

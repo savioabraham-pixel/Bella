@@ -98,6 +98,25 @@ it("switches remembering off as a consent that is taken back", async () => {
   });
 });
 
+it("says in plain words that there is no connection", async () => {
+  fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  await expect(api.readProfile(tokenFor("ann", 1))).rejects.toThrow(
+    "Bella cannot be reached",
+  );
+});
+
+it("leaves the language to Bella with null, which the API tells from not sent", async () => {
+  fetchMock.mockImplementation(async () => json({}));
+
+  await api.pickLanguage(tokenFor("ann", 1), null);
+
+  const [url, init] = fetchMock.mock.calls[0] ?? [];
+  expect(url).toMatch(/\/me\/preferences$/);
+  expect(init?.method).toBe("PATCH");
+  expect(JSON.parse(init?.body as string)).toEqual({ reply_language: null });
+});
+
 describe("coming back", () => {
   const agreed = ["privacy", "terms"].map((kind) => ({
     kind,

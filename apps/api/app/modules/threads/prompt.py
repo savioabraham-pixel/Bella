@@ -27,7 +27,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.models.conversations import Message
-from app.db.models.identity import Profile, Relationship, User
+from app.db.models.identity import (
+    REPLY_LANGUAGES,
+    Profile,
+    Relationship,
+    User,
+    UserPreferences,
+)
 from app.db.models.system import PromptVersion
 from app.modules.memories.service import is_paused, load_memories, memory_limit
 from app.providers.base import Turn
@@ -102,6 +108,11 @@ async def build_system_prompt(
     )
 
     memories = await load_memories(db, user.id)
+    reply_language = (
+        await db.execute(
+            select(UserPreferences.reply_language).where(UserPreferences.user_id == user.id)
+        )
+    ).scalar_one_or_none()
 
     addressed_name = (profile.preferred_name if profile else None) or "there"
 
@@ -130,6 +141,7 @@ async def build_system_prompt(
         memory_paused=await is_paused(db, user.id),
         memory_full=len(memories) >= await memory_limit(db, user.id),
         conversation_summary=conversation_summary,
+        reply_language=REPLY_LANGUAGES.get(reply_language or ""),
     )
 
     return rendered, version.id

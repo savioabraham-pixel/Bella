@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { MessageList } from "@/components/message-list";
 import type { Message } from "@/lib/client";
+import type { Language } from "@/lib/language";
 
 const row = (seq: number, over: Partial<Message>): Message => ({
   id: `m${seq}`,
@@ -19,7 +20,11 @@ const row = (seq: number, over: Partial<Message>): Message => ({
 
 const question = row(1, { role: "user", content: "hello" });
 
-const render = (messages: Message[], streamingId: string | null = null) =>
+const render = (
+  messages: Message[],
+  streamingId: string | null = null,
+  language?: Language | null,
+) =>
   renderToStaticMarkup(
     <MessageList
       messages={messages}
@@ -27,6 +32,8 @@ const render = (messages: Message[], streamingId: string | null = null) =>
       userName={null}
       onRegenerate={() => undefined}
       onCopy={() => undefined}
+      language={language}
+      onLanguage={() => undefined}
     />,
   );
 
@@ -57,6 +64,32 @@ describe("trying a reply again", () => {
 
     expect(html).toContain("Bella is thinking");
     expect(retryButtons(html)).toBe(0);
+  });
+});
+
+describe("the language button", () => {
+  const reply = row(2, { content: "older" });
+  const newest = [
+    question,
+    reply,
+    row(3, { role: "user", content: "and?" }),
+    row(4, { content: "newest" }),
+  ];
+
+  it("is under the newest reply only, and on an empty page", () => {
+    const html = render(newest, null, "hi");
+
+    expect(html.split("<select").length - 1).toBe(1);
+    expect(html.indexOf("<select")).toBeGreaterThan(html.indexOf("newest"));
+    expect(html).toContain('<option value="hi" lang="hi" selected="">हिन्दी</option>');
+    expect(render([], null, null)).toContain(
+      '<option value="" selected="">Language: automatic',
+    );
+  });
+
+  it("stays away while the choice is not known, rather than show a guess", () => {
+    expect(render(newest)).not.toContain("<select");
+    expect(render([])).not.toContain("<select");
   });
 });
 

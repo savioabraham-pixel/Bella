@@ -37,6 +37,10 @@ x-api-env: &api-env
   # that is the path the cookie has to match.
   REFRESH_COOKIE_PATH: /api/v1/auth
   LLM_PROVIDER: mock
+  # Mailpit catches it: http://localhost:8025
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  FEEDBACK_EMAIL: feedback@example.test
 
 services:
   # ── data ────────────────────────────────────────────────────────────────────

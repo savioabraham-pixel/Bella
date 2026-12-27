@@ -38,13 +38,17 @@ function ThemePicker() {
 }
 
 export function AccountMenu({
+  onProfile,
   onMemory,
+  onFeedback,
   onSignOut,
   onSwitchAccount,
   onDownload,
   onDeleteAccount,
 }: {
+  onProfile: () => void;
   onMemory: () => void;
+  onFeedback: () => void;
   onSignOut: () => void;
   onSwitchAccount: () => void;
   onDownload: () => void;
@@ -64,10 +68,19 @@ export function AccountMenu({
       <div
         id="account-menu"
         popover="auto"
-        className="inset-auto top-18 right-3 w-72 rounded-2xl border border-line bg-raised p-2 text-ink shadow-xl"
+        className="inset-auto top-18 right-3 max-h-[calc(100dvh-5.25rem)] w-72 overflow-y-auto rounded-2xl border border-line bg-raised p-2 text-ink shadow-xl"
       >
         <h2 className="px-3 pt-1 pb-1 font-display text-xl font-semibold">My Account</h2>
         <ThemePicker />
+        <button
+          className="menu-item"
+          popoverTarget="account-menu"
+          popoverTargetAction="hide"
+          onClick={onProfile}
+        >
+          <Icon name="person" />
+          My Profile
+        </button>
         <button
           className="menu-item"
           popoverTarget="account-menu"
@@ -76,6 +89,15 @@ export function AccountMenu({
         >
           <Icon name="memory" />
           My Memory
+        </button>
+        <button
+          className="menu-item"
+          popoverTarget="account-menu"
+          popoverTargetAction="hide"
+          onClick={onFeedback}
+        >
+          <Icon name="mail" />
+          Send feedback
         </button>
         <a className="menu-item" href="/legal" target="_blank" rel="noreferrer">
           <Icon name="text" />

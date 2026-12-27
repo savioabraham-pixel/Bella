@@ -345,6 +345,16 @@ CREATE TABLE data_requests (
   completed_at  timestamptz,
   artifact_key  text                                  -- GCS object for an export
 );
+
+-- What people send about Bella herself. The last 8 digits of the id are the reference they get.
+CREATE TABLE feedback (
+  id            uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind          text NOT NULL CHECK (kind IN ('broken','improve','idea','praise')),
+  content       text NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON feedback (user_id, created_at);
 ```
 
 People delete their own account and download their own data without a request

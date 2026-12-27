@@ -118,7 +118,7 @@ no consent record. That is the most serious compliance gap. Required:
 |---|---|---|
 | Access / portability | `GET /me/export`, which the web app saves as one HTML page with the raw records inside | Immediate |
 | Erasure | `DELETE /me` → hard delete + cascade; audit rows retained under legal basis, under an id that no longer belongs to anybody | Immediate |
-| Rectification | Edit any memory or profile field in-app | Immediate |
+| Rectification | My Profile for name, gender and date of birth, My Memory for what Bella remembers. The email address comes from Google | Immediate |
 | Restriction | A switch in My Memory stops new memories without deleting any | Immediate |
 | Objection | Opt out of extraction, keeping only explicit "remember this" | Immediate |
 
@@ -126,9 +126,10 @@ Erasure must also cover: GCS objects, Redis keys, provider-side logs where the p
 deletion, search indexes, and backups (documented as "purged at the next backup rotation, ≤35
 days" — this must be stated, not glossed).
 
-Two leftovers today. Replies already sent stay in Redis for up to 15 minutes. The sign-in record in
+Three leftovers today. Replies already sent stay in Redis for up to 15 minutes. The sign-in record in
 Firebase (email address, name, photo link) stays until the owner removes it by hand, because the old
-app signs people in through the same Firebase project.
+app signs people in through the same Firebase project. Feedback stays in the mailbox it was sent to,
+with the name and email address of whoever wrote it.
 
 ### Retention
 

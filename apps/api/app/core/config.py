@@ -106,6 +106,16 @@ class Settings(BaseSettings):
 
     gemini_api_base: str = "https://generativelanguage.googleapis.com/v1beta"
 
+    # ── mail ─────────────────────────────────────────────────────────────────
+    # Feedback goes to this address, from this address. Without it or a mail server, feedback is
+    # only stored, and the log says so.
+    feedback_email: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    # A server that asks for a password is sent it over TLS only.
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+
     # ── streaming ────────────────────────────────────────────────────────────
     # Deltas are mirrored into a Redis stream so a dropped connection resumes from
     # Last-Event-ID instead of regenerating — the reply is paid for once.
