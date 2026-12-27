@@ -97,6 +97,8 @@ export default async function RootLayout({
         </script>
       </head>
       <body
+        // Extensions such as Grammarly mark this tag before React sees it.
+        suppressHydrationWarning
         className={`${display.variable} ${displayExt.variable} ${body.variable} ${bodyExt.variable}`}
       >
         <noscript>
