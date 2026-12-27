@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 
-import { applyTheme, readTheme, type Theme } from "@/lib/theme";
+import { applyTheme, readTheme, watchTheme, type Theme } from "@/lib/theme";
 import { Icon } from "@/components/icon";
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -12,7 +12,7 @@ const THEMES: { value: Theme; label: string }[] = [
 ];
 
 function ThemePicker() {
-  const [theme, setTheme] = useState(readTheme);
+  const theme = useSyncExternalStore(watchTheme, readTheme);
   return (
     <fieldset className="px-3 pt-2 pb-3">
       <legend className="float-left mb-2 text-sm text-ink-2">Theme</legend>
@@ -27,10 +27,7 @@ function ThemePicker() {
               name="theme"
               className="sr-only"
               checked={theme === value}
-              onChange={() => {
-                applyTheme(value);
-                setTheme(value);
-              }}
+              onChange={() => applyTheme(value)}
             />
             {label}
           </label>
