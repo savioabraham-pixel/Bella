@@ -38,6 +38,9 @@ const nextConfig: NextConfig = {
 
   typedRoutes: true,
 
+  // Next's badge would sit on top of the account button. Errors are still shown.
+  devIndicators: false,
+
   // Next's dev server refuses /_next/* requests whose Origin it does not recognise.
   // `localhost` and `127.0.0.1` are the same machine but not the same origin, and a
   // rejected chunk request leaves a page that hydrates into nothing.

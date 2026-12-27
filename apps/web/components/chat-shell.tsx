@@ -16,12 +16,11 @@ import { DEV_UID_KEY, Gate, type Registration } from "@/components/gate";
 import { Composer } from "@/components/composer";
 import { MessageList } from "@/components/message-list";
 import { Sidebar } from "@/components/sidebar";
-import { Splash } from "@/components/splash";
 import { Topbar } from "@/components/topbar";
+import { Icon } from "@/components/icon";
+import { Modal } from "@/components/modal";
 import { SearchOverlay } from "@/components/search-overlay";
-
-const THEME_KEY = "bella.dark";
-const SPLASH_KEY = "bella.splash-seen";
+import { Seal } from "@/components/seal";
 
 /**
  * The chat surface, thrown away and built anew each time someone signs out.
@@ -50,13 +49,12 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const [splash, setSplash] = useState(true);
-  const [dark, setDark] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [deleting, setDeleting] = useState<Thread | null>(null);
 
   // Aborts the reader, not the generation. Stopping is a separate, explicit API call —
   // closing a laptop lid should not discard an answer that is already being paid for.
@@ -72,35 +70,34 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     abortRef.current?.();
     abortRef.current = null;
     setStreaming(null);
-    setError(null);
+    setNotice(null);
     viewRef.current++;
   }, []);
 
   // ── session ────────────────────────────────────────────────────────────────
   useEffect(() => {
     setSession(readSession());
-    // Dark mode is a class on <body>, which is what the ported stylesheet keys off.
-    const storedDark = localStorage.getItem(THEME_KEY) === "1";
-    setDark(storedDark);
-    document.body.classList.toggle("dark", storedDark);
-
-    // The splash is shown once per session, not on every navigation.
-    setSplash(sessionStorage.getItem(SPLASH_KEY) !== "1");
     setRestoring(false);
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setDark((current) => {
-      const next = !current;
-      localStorage.setItem(THEME_KEY, next ? "1" : "0");
-      document.body.classList.toggle("dark", next);
-      return next;
-    });
-  }, []);
+  // ── screen ─────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!session) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      setSearching(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [session]);
 
-  const dismissSplash = useCallback(() => {
-    sessionStorage.setItem(SPLASH_KEY, "1");
-    setSplash(false);
+  // Turning a tablet on its side makes the drawer a column, with nothing behind it to block.
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 48rem)");
+    const close = () => setMenuOpen(false);
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
   }, []);
 
   const forgetSession = useCallback(() => {
@@ -168,7 +165,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         forgetSession();
         return;
       }
-      setError(caught instanceof Error ? caught.message : "Something went wrong.");
+      setNotice(caught instanceof Error ? caught.message : "Something went wrong.");
     },
     [forgetSession],
   );
@@ -269,7 +266,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
         onError: (message) => {
           setStreaming(null);
           abortRef.current = null;
-          setError(message);
+          setNotice(message);
           setMessages((current) =>
             current.map((row) =>
               row.id === assistantId ? { ...row, status: "failed" } : row,
@@ -303,7 +300,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const send = useCallback(
     async (content: string): Promise<boolean> => {
       if (!session) return false;
-      setError(null);
+      setNotice(null);
       const view = ++viewRef.current;
 
       try {
@@ -393,7 +390,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     async (messageId: string) => {
       if (!session || !threadId || retryingRef.current) return;
       retryingRef.current = true;
-      setError(null);
+      setNotice(null);
       try {
         const accepted = await api.regenerate(session.token, threadId, messageId);
         if (!(await reloadMessages(threadId))) return;
@@ -431,7 +428,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     if (!session || !threadId) return;
     try {
       const result = await api.summarise(session.token, threadId);
-      setError(
+      setNotice(
         result.summary
           ? "Earlier turns have been summarised."
           : "This conversation is too short to summarise.",
@@ -447,103 +444,94 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   // a blank page is indistinguishable from a broken one.
   if (restoring) {
     return (
-      <div
-        style={{
-          display: "grid",
-          placeItems: "center",
-          minHeight: "100dvh",
-          background: "var(--cream)",
-        }}
-      >
-        <div className="splash-logo" style={{ width: 64, height: 64, fontSize: 30 }}>
-          B
-        </div>
+      <div className="grid min-h-dvh place-items-center">
+        <Seal size={64} />
         <span className="sr-only">Loading Bella</span>
       </div>
     );
   }
 
-  // The splash sits in front of the gate, exactly as it did before — tap through the
-  // greeting first, then register.
-  if (!session) {
-    return (
-      <>
-        {splash && <Splash onDismiss={dismissSplash} />}
-        {!splash && <Gate onComplete={register} busy={signingIn} error={authError} />}
-      </>
-    );
-  }
+  if (!session) return <Gate onComplete={register} busy={signingIn} error={authError} />;
+
+  const thread = threads.find(({ id }) => id === threadId);
 
   return (
-    <>
-      {splash && <Splash onDismiss={dismissSplash} />}
-
-      <div
-        className={`sb-overlay ${mobileOpen ? "on" : ""}`}
-        onClick={() => setMobileOpen(false)}
+    <div className="flex h-dvh overflow-hidden">
+      <Sidebar
+        threads={threads}
+        activeId={threadId}
+        user={session.user}
+        open={menuOpen}
+        hidden={sidebarHidden}
+        onClose={() => setMenuOpen(false)}
+        onHide={() => setSidebarHidden(true)}
+        onSelect={(id) => {
+          setMenuOpen(false);
+          void openThread(id);
+        }}
+        onCreate={() => {
+          setMenuOpen(false);
+          void newThread();
+        }}
+        onSearch={() => {
+          setMenuOpen(false);
+          setSearching(true);
+        }}
+        onDelete={setDeleting}
+        onRename={renameThread}
+        onSignOut={signOut}
+        onSwitchAccount={notYou}
       />
 
-      <div id="main" className="show">
-        <Sidebar
-          threads={threads}
-          activeId={threadId}
-          user={session.user}
-          collapsed={collapsed}
-          mobileOpen={mobileOpen}
-          onToggleCollapse={() => setCollapsed((is) => !is)}
-          onSelect={(id) => {
-            setMobileOpen(false);
-            void openThread(id);
+      {/* Behind the open drawer, so neither a key nor a screen reader should reach it. */}
+      <main className="flex flex-1 flex-col" inert={menuOpen}>
+        <Topbar
+          title={thread?.title ?? "New conversation"}
+          sidebarHidden={sidebarHidden}
+          canSummarise={messages.length > 4}
+          onOpenMenu={() => setMenuOpen(true)}
+          onShowSidebar={() => {
+            setSidebarHidden(false);
+            requestAnimationFrame(() => document.getElementById("hide-sidebar")?.focus());
           }}
-          onCreate={newThread}
-          onDelete={removeThread}
-          onRename={renameThread}
-          onSignOut={notYou}
+          onSearch={() => setSearching(true)}
+          onSummarise={summarise}
         />
 
-        <div id="chat-area">
-          <Topbar
-            user={session.user}
-            onSearch={() => setSearching(true)}
-            onSummarise={summarise}
-            onAccount={signOut}
-            onToggleSidebar={() => setMobileOpen((open) => !open)}
-            canSummarise={messages.length > 4}
-          />
+        <MessageList
+          messages={messages}
+          streamingId={streaming}
+          userName={session.user.preferred_name}
+          onRegenerate={regenerate}
+          onCopy={(content) => void navigator.clipboard?.writeText(content)}
+        />
 
-          <MessageList
-            messages={messages}
-            streamingId={streaming}
-            userName={session.user.preferred_name}
-            onRegenerate={regenerate}
-            onCopy={(content) => void navigator.clipboard?.writeText(content)}
-          />
+        {/* Said once when it changes. The words themselves would be read out in pieces. */}
+        <p role="status" className="sr-only">
+          {streaming
+            ? "Bella is writing"
+            : messages.at(-1)?.status === "complete" && "Bella has replied"}
+        </p>
 
-          {error && (
-            <div
-              role="status"
-              style={{
-                padding: "6px 20px",
-                fontSize: 11,
-                color: "var(--tmid)",
-                textAlign: "center",
-              }}
-            >
-              {error}
+        <div role="status">
+          {notice && (
+            <div className="mx-auto mb-2 flex max-w-3xl items-center gap-2 px-6 text-sm text-ink-2">
+              <p className="flex-1">{notice}</p>
+              <button
+                className="icon-btn"
+                onClick={() => setNotice(null)}
+                aria-label="Close this message"
+              >
+                <Icon name="close" />
+              </button>
             </div>
           )}
-
-          <Composer
-            onSend={send}
-            onStop={stop}
-            streaming={streaming !== null}
-            dark={dark}
-            onToggleTheme={toggleTheme}
-          />
         </div>
-      </div>
 
-      {searching && session && (
+        <Composer onSend={send} onStop={stop} streaming={streaming !== null} />
+      </main>
+
+      {searching && (
         <SearchOverlay
           token={session.token}
           onClose={() => setSearching(false)}
@@ -553,6 +541,38 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
           }}
         />
       )}
-    </>
+
+      {deleting && (
+        <Modal
+          label="Delete this conversation?"
+          onClose={() => setDeleting(null)}
+          className="my-auto w-[min(420px,calc(100vw-32px))] p-6"
+        >
+          <h2 className="text-lg font-medium">Delete this conversation?</h2>
+          <p className="mt-2 text-ink-2">
+            “{deleting.title}” will be gone for good. It cannot be brought back.
+          </p>
+          <div className="mt-6 flex justify-end gap-3">
+            <button className="btn btn-plain" onClick={() => setDeleting(null)}>
+              Keep it
+            </button>
+            <button
+              className="btn btn-danger"
+              onClick={() => {
+                setDeleting(null);
+                void removeThread(deleting.id).then(() => {
+                  // The button that had the focus went away with its row.
+                  if (document.activeElement === document.body) {
+                    document.getElementById("new-conversation")?.focus();
+                  }
+                });
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 }

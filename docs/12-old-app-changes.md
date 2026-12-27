@@ -34,11 +34,11 @@ The new app has these by design:
 | 6 | The person's own time zone | Done | 6 |
 | 7 | Looking things up on the web before answering, with sources | Missing | 5 |
 | 8 | Memory: remember, show, correct and forget | Database table only | 4 |
-| 9 | Microphone, and spoken replies in all four languages | Buttons only | 5 |
-| 10 | Reading attached PDF, Word, Excel and PowerPoint files and photos | Button only | 5 |
-| 11 | My Profile with a photo, and a "match my device" theme | Name and details at registration; light or dark | 6 |
+| 9 | Microphone, and spoken replies in all four languages | Missing | 5 |
+| 10 | Reading attached PDF, Word, Excel and PowerPoint files and photos | Missing | 5 |
+| 11 | My Profile with a photo, and a "match my device" theme | The theme is done. Name and details are asked at sign-up and cannot be changed in the app yet | 6 |
 | 12 | Feedback that reaches somebody | Missing | 6 |
-| 13 | Readable dark mode, and a layout that fits small and sideways phones | Uses the August stylesheet, from before those fixes; check for the same faults | 6 |
+| 13 | Readable dark mode, and a layout that fits small and sideways phones | Done | 6 |
 
 Before starting on phone sign-in, read commits `584f387`, `c9dc7ae` and `f5f5ee6` on `main`. They
 explain why the security check failed and told people their code was never requested.

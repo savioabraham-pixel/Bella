@@ -1,93 +1,209 @@
 @import "tailwindcss";
 
 /**
- * Design tokens.
+ * Design tokens: navy ink on cream paper by day, cream on navy by night, and one gold.
  *
- * These are the navy / gold / cream values carried over from the legacy `:root` block —
- * the visual identity is worth keeping. What is not carried over is the fifteen layers of
- * `!important` overrides that accumulated on top of it. Every colour in the application
- * resolves through a token defined here; there are no hex literals in components.
+ * Every colour in the app comes from here. `light-dark()` picks by `color-scheme`, which
+ * follows the device unless the person chose a theme (lib/theme.ts). The text colours reach
+ * WCAG AA on every surface; __tests__/tokens.test.ts fails when a change breaks that.
  */
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#faf8f4, #0f1826);
+  --panel: light-dark(#f3eee4, #0b121d);
+  --raised: light-dark(#ffffff, #17243a);
+  --bubble: light-dark(#efe6d3, #20324d);
+
+  --ink: light-dark(#0b2545, #f4ecdc);
+  --ink-2: light-dark(#42536c, #c2c5cc);
+  --ink-3: light-dark(#5b6880, #98a3b5);
+  --gold-ink: light-dark(#7a5d0c, #d4af37);
+  --danger: light-dark(#b3261e, #ffa79c);
+
+  --primary: light-dark(#0b2545, #d4af37);
+  --on-primary: light-dark(#f5e6c8, #0b2545);
+
+  /* The outline of a field has to be seen, a line between two areas does not. */
+  --edge: light-dark(#7f8a9b, #66758c);
+  --line: light-dark(rgb(11 37 69 / 0.12), rgb(244 236 220 / 0.12));
+}
+/* A phone from before 2024 does not know `light-dark()`. It gets the light colours. */
+@supports not (color: light-dark(red, red)) {
+  :root {
+    color-scheme: light;
+    --page: #faf8f4;
+    --panel: #f3eee4;
+    --raised: #ffffff;
+    --bubble: #efe6d3;
+    --ink: #0b2545;
+    --ink-2: #42536c;
+    --ink-3: #5b6880;
+    --gold-ink: #7a5d0c;
+    --danger: #b3261e;
+    --primary: #0b2545;
+    --on-primary: #f5e6c8;
+    --edge: #7f8a9b;
+    --line: rgb(11 37 69 / 0.12);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 @theme {
-  --color-navy: #0b2545;
-  --color-navy-soft: #142f5a;
-  --color-navy-deep: #1b2a4a;
-
-  --color-gold: #d4af37;
-  --color-gold-pale: #f5e6c8;
-  --color-gold-muted: rgb(212 175 55 / 0.35);
-
-  --color-cream: #faf8f4;
-  --color-cream-warm: #fbf6ec;
-  --color-parchment: #f6efe2;
-
-  --color-ink: #0b2545;
-  --color-ink-mid: #3d5a80;
-  --color-ink-soft: #8a9bbf;
-
   --font-display: "Cormorant Garamond", Georgia, serif;
   --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
 
-  --radius-card: 1rem;
-  --radius-bubble: 1.25rem;
+  /* The brand itself, the same in both themes. */
+  --color-navy: #0b2545;
+  --color-gold: #d4af37;
+  --color-gold-pale: #f5e6c8;
 }
 
-/**
- * Theming has three states: explicit light, explicit dark, and unset (follow the OS).
- * Tokens are defined on bare :root so nothing depends on a media query having matched,
- * then re-mapped for dark in both directions.
- */
-:root {
-  --surface: var(--color-cream);
-  --surface-raised: #ffffff;
-  --surface-sunken: var(--color-parchment);
-  --text-primary: var(--color-ink);
-  --text-secondary: var(--color-ink-mid);
-  --text-muted: var(--color-ink-soft);
-  --border-subtle: rgb(11 37 69 / 0.12);
-  --accent: var(--color-gold);
+@theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-bubble: var(--bubble);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-gold-ink: var(--gold-ink);
+  --color-danger: var(--danger);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-edge: var(--edge);
+  --color-line: var(--line);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --surface: var(--color-navy-deep);
-    --surface-raised: var(--color-navy);
-    --surface-sunken: #0a1c33;
-    --text-primary: var(--color-gold-pale);
-    --text-secondary: rgb(245 230 200 / 0.7);
-    --text-muted: rgb(245 230 200 / 0.45);
-    --border-subtle: rgb(212 175 55 / 0.18);
+@layer base {
+  * {
+    min-width: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge) transparent;
+  }
+
+  body {
+    /* Set by the fonts in layout.tsx. The second file first: it answers only for its own
+       characters, and the first one ends in a system font that would answer for them all. */
+    --font-display: var(--font-display-ext), var(--font-display-latin);
+    --font-body: var(--font-body-ext), var(--font-body-latin);
+    background-color: var(--page);
+    color: var(--ink);
+    font-family: var(--font-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  select,
+  summary,
+  label:has(input) {
+    cursor: pointer;
+  }
+
+  /* Visible focus everywhere, in a colour that stands out on every surface. */
+  :focus-visible {
+    outline: 2px solid var(--gold-ink);
+    outline-offset: 2px;
+  }
+
+  dialog::backdrop {
+    background: rgb(5 12 24 / 0.5);
   }
 }
 
-:root[data-theme="dark"] {
-  --surface: var(--color-navy-deep);
-  --surface-raised: var(--color-navy);
-  --surface-sunken: #0a1c33;
-  --text-primary: var(--color-gold-pale);
-  --text-secondary: rgb(245 230 200 / 0.7);
-  --text-muted: rgb(245 230 200 / 0.45);
-  --border-subtle: rgb(212 175 55 / 0.18);
-}
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 20px;
+    border-radius: 10px;
+    font-weight: 500;
+    transition: background-color 0.15s;
+  }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary) 88%, var(--page));
+  }
+  .btn-plain {
+    border: 1px solid var(--edge);
+    background: var(--raised);
+  }
+  .btn-plain:hover,
+  .btn-danger:hover {
+    background: color-mix(in srgb, currentColor 8%, var(--raised));
+  }
+  .btn-danger {
+    border: 1px solid currentColor;
+    color: var(--danger);
+  }
 
-* {
-  min-width: 0;
-}
+  .icon-btn {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    color: var(--ink-2);
+    transition: background-color 0.15s;
+  }
+  .icon-btn:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
 
-html {
-  color-scheme: light dark;
-}
+  .menu-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding-inline: 12px;
+    border-radius: 8px;
+    text-align: start;
+    transition: background-color 0.15s;
+  }
+  .menu-item:hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
 
-body {
-  /* Set by the fonts in layout.tsx. The second file first: it answers only for its own
-     characters, and the first one ends in a system font that would answer for them all. */
-  --font-display: var(--font-display-ext), var(--font-display-latin);
-  --font-body: var(--font-body-ext), var(--font-body-latin);
-  background-color: var(--surface);
-  color: var(--text-primary);
-  font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 12px;
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    background: var(--raised);
+    /* Anything smaller makes an iPhone zoom in on the field. */
+    font-size: 16px;
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--danger);
+    outline-color: var(--danger);
+  }
+
+  /* A finger needs more room than a mouse pointer. */
+  @media (pointer: coarse) {
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+    }
+    .menu-item {
+      min-height: 48px;
+    }
+  }
 }
 
 /* Respect the OS setting rather than animating regardless. */
@@ -100,13 +216,6 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Visible focus everywhere. The legacy build removed outlines and never replaced them. */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /**
@@ -157,7 +266,7 @@ body {
   font-size: 1.05rem;
 }
 .prose-bella a {
-  color: var(--accent);
+  color: var(--gold-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -165,13 +274,13 @@ body {
   font-weight: 600;
 }
 .prose-bella code {
-  background: var(--surface-sunken);
+  background: var(--panel);
   border-radius: 0.3rem;
   padding: 0.1rem 0.35rem;
   font-size: 0.9em;
 }
 .prose-bella pre {
-  background: var(--surface-sunken);
+  background: var(--panel);
   border-radius: 0.6rem;
   padding: 0.8rem 1rem;
   margin-block: 0.6rem;
@@ -183,9 +292,9 @@ body {
   padding: 0;
 }
 .prose-bella blockquote {
-  border-inline-start: 3px solid var(--border-subtle);
+  border-inline-start: 3px solid var(--line);
   padding-inline-start: 0.9rem;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   margin-block: 0.6rem;
 }
 .prose-bella table {
@@ -197,11 +306,11 @@ body {
 }
 .prose-bella th,
 .prose-bella td {
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--line);
   padding: 0.4rem 0.6rem;
   text-align: start;
 }
 .prose-bella th {
-  background: var(--surface-sunken);
+  background: var(--panel);
   font-weight: 600;
 }

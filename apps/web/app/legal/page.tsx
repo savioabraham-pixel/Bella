@@ -12,17 +12,12 @@ export const metadata: Metadata = { title: "Privacy and terms" };
 
 const CONTACT = "support.bella.ai@gmail.com";
 
-const heading: React.CSSProperties = {
-  fontFamily: "var(--font-display), serif",
-  fontSize: 30,
-  fontWeight: 600,
-  margin: "36px 0 8px",
-};
+const heading = "font-display text-5xl font-medium scroll-mt-8";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section style={{ marginTop: 22 }}>
-      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>{title}</h2>
+    <section className="mt-8">
+      <h2 className="mb-2 text-lg font-medium">{title}</h2>
       {children}
     </section>
   );
@@ -30,42 +25,30 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function List({ items }: { items: string[] }) {
   return (
-    <ul style={{ listStyle: "disc", paddingLeft: 20 }}>
+    <ul className="list-disc space-y-2 pl-5">
       {items.map((item) => (
-        <li key={item} style={{ marginBottom: 6 }}>
-          {item}
-        </li>
+        <li key={item}>{item}</li>
       ))}
     </ul>
   );
 }
 
 const contactLink = (
-  <a href={`mailto:${CONTACT}`} style={{ textDecoration: "underline" }}>
+  <a href={`mailto:${CONTACT}`} className="text-gold-ink underline underline-offset-2">
     {CONTACT}
   </a>
 );
 
 export default function LegalPage() {
   return (
-    // The stylesheet stops the body from scrolling, so this page scrolls by itself.
-    <main
-      style={{
-        height: "100dvh",
-        overflowY: "auto",
-        background: "#FAF8F4",
-        color: "#0B2545",
-        fontSize: 15,
-        lineHeight: 1.7,
-      }}
-    >
-      <article style={{ maxWidth: 680, margin: "0 auto", padding: "12px 20px 64px" }}>
-        <h1 id="privacy" style={heading}>
+    <main className="mx-auto max-w-2xl px-5 py-12 leading-relaxed md:py-20">
+      <article>
+        <h1 id="privacy" className={heading}>
           Privacy Notice
         </h1>
-        <p>Version {LEGAL_VERSION}</p>
+        <p className="mt-2 text-sm text-ink-3">Version {LEGAL_VERSION}</p>
 
-        <p style={{ marginTop: 14 }}>
+        <p className="mt-6">
           Bella is a personal project, built and run by Savio Abraham for family and close
           friends. This notice says what Bella keeps about you, why, and who else handles
           it.
@@ -124,10 +107,10 @@ export default function LegalPage() {
           </p>
         </Section>
 
-        <h1 id="terms" style={{ ...heading, marginTop: 56 }}>
+        <h1 id="terms" className={`mt-20 ${heading}`}>
           Terms of Use
         </h1>
-        <p>Version {LEGAL_VERSION}</p>
+        <p className="mt-2 text-sm text-ink-3">Version {LEGAL_VERSION}</p>
 
         <Section title="What Bella is">
           <p>

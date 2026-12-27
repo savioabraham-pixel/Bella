@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
+
+import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
-import "./legacy.css";
 
 /**
  * The two families the legacy design is built on, Cormorant Garamond and DM Sans, served
@@ -70,9 +72,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // On Android the keyboard would otherwise cover the field that is being written in.
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FAF8F4" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B2545" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F1826" },
   ],
 };
 
@@ -80,13 +84,20 @@ export const viewport: Viewport = {
 // rendered at build time has none, and its scripts would all be blocked.
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* The browser hides the nonce from scripts, which React takes for a difference. */}
+        <script nonce={nonce} suppressHydrationWarning>
+          {THEME_SCRIPT}
+        </script>
+      </head>
       <body
-        className={`legacy ${display.variable} ${displayExt.variable} ${body.variable} ${bodyExt.variable}`}
+        className={`${display.variable} ${displayExt.variable} ${body.variable} ${bodyExt.variable}`}
       >
         <noscript>
           <p style={{ padding: "2rem", fontFamily: "system-ui" }}>

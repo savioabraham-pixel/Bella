@@ -1,46 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { MINIMUM_AGE, ageOn } from "@/lib/age";
+import { Seal } from "@/components/seal";
 
 /**
- * The registration gate, ported from `showNewUserGate()` in the legacy client.
- *
- * Three steps behind a blurred navy scrim, dismissible by nothing — no click-outside, no
- * Escape — exactly as before. The sequence is the point: sign in, complete a profile,
- * verify a mobile number, and only then does the chat appear.
+ * Signing up in three steps: sign in, complete a profile, verify a mobile number. Only then
+ * does the chat appear.
  *
  * Two honest differences while Firebase is not yet wired (Phase 6):
  *   - the Google button mints a development identity that is stable per browser, so a
  *     returning visitor lands on the same account;
- *   - the OTP step accepts `123456`, which is the same test code the legacy gate
- *     advertised at the bottom of its own OTP screen.
+ *   - the code step accepts `123456`.
  * Everything the form collects is real and is persisted through `PATCH /me`.
  */
 
-const GOLD = "#D4AF37";
-const PALE = "#F5E6C8";
-const NAVY = "#0B2545";
-const DEV_OTP = "123456";
+const DEV_CODE = "123456";
 
-interface Country {
-  flag: string;
-  name: string;
-  code: string;
-  digits: number;
-}
-
-const COUNTRIES: [Country, ...Country[]] = [
-  { flag: "🇮🇳", name: "India", code: "+91", digits: 10 },
-  { flag: "🇺🇸", name: "United States", code: "+1", digits: 10 },
-  { flag: "🇬🇧", name: "United Kingdom", code: "+44", digits: 10 },
-  { flag: "🇦🇪", name: "United Arab Emirates", code: "+971", digits: 9 },
-  { flag: "🇸🇬", name: "Singapore", code: "+65", digits: 8 },
-  { flag: "🇦🇺", name: "Australia", code: "+61", digits: 9 },
-  { flag: "🇨🇦", name: "Canada", code: "+1", digits: 10 },
-  { flag: "🇩🇪", name: "Germany", code: "+49", digits: 11 },
-];
+const COUNTRIES = [
+  { name: "India", code: "+91", digits: 10 },
+  { name: "United States", code: "+1", digits: 10 },
+  { name: "United Kingdom", code: "+44", digits: 10 },
+  { name: "United Arab Emirates", code: "+971", digits: 9 },
+  { name: "Singapore", code: "+65", digits: 8 },
+  { name: "Australia", code: "+61", digits: 9 },
+  { name: "Canada", code: "+1", digits: 10 },
+  { name: "Germany", code: "+49", digits: 11 },
+] as const;
 
 export interface Registration {
   uid: string;
@@ -50,54 +37,6 @@ export interface Registration {
   gender: string;
   phone: string;
   dateOfBirth: string;
-}
-
-const label: React.CSSProperties = {
-  fontSize: 9,
-  color: "rgba(245,230,200,0.5)",
-  letterSpacing: ".8px",
-  marginBottom: 4,
-};
-
-const field: React.CSSProperties = {
-  width: "100%",
-  padding: "11px 14px",
-  borderRadius: 10,
-  border: "1.5px solid rgba(245,230,200,0.15)",
-  background: "rgba(245,230,200,0.06)",
-  color: PALE,
-  fontSize: 13,
-  fontFamily: "var(--font-body), sans-serif",
-  boxSizing: "border-box",
-  outline: "none",
-};
-
-const primaryButton: React.CSSProperties = {
-  width: "100%",
-  padding: 13,
-  borderRadius: 12,
-  border: "none",
-  background: GOLD,
-  color: NAVY,
-  fontSize: 14,
-  fontWeight: 600,
-  cursor: "pointer",
-  fontFamily: "var(--font-body), sans-serif",
-  marginTop: 14,
-};
-
-/** In a new tab, so that a half-filled form is still there afterwards. */
-function LegalLink({ to, children }: { to: string; children: string }) {
-  return (
-    <a
-      href={`/legal#${to}`}
-      target="_blank"
-      rel="noreferrer"
-      style={{ color: GOLD, textDecoration: "underline" }}
-    >
-      {children}
-    </a>
-  );
 }
 
 export const DEV_UID_KEY = "bella.dev-uid";
@@ -111,6 +50,94 @@ function devUid(): string {
   return uid;
 }
 
+const EMPTY = {
+  firstName: "",
+  lastName: "",
+  preferredName: "",
+  gender: "",
+  country: "India",
+  mobile: "",
+  day: "",
+  month: "",
+  year: "",
+  agreed: false,
+  code: "",
+};
+type Form = typeof EMPTY;
+/** By the id of the field to go back to. */
+type Errors = Partial<Record<keyof Form, string>>;
+
+function problemsWith(form: Form): Errors {
+  const errors: Errors = {};
+  if (!form.firstName.trim()) errors.firstName = "Enter your first name";
+  if (!form.lastName.trim()) errors.lastName = "Enter your last name";
+  if (!form.preferredName.trim()) {
+    errors.preferredName = "Enter the name Bella should use";
+  }
+  if (!form.gender) errors.gender = "Choose an option";
+
+  const { digits } = countryOf(form);
+  if (form.mobile.length !== digits) {
+    errors.mobile = `A number in ${form.country} has ${digits} digits`;
+  }
+
+  const age = ageOn(new Date(), Number(form.year), Number(form.month), Number(form.day));
+  if (age === null || age < 0 || age > 120) {
+    errors.day = "Enter a real date, such as 17 5 1990";
+  } else if (age < MINIMUM_AGE) {
+    errors.day = `Bella is only for people aged ${MINIMUM_AGE} or over, so you cannot sign up`;
+  }
+
+  if (!form.agreed) errors.agreed = "Tick the box to agree before you continue";
+  return errors;
+}
+
+const countryOf = (form: Form) =>
+  COUNTRIES.find((country) => country.name === form.country) ?? COUNTRIES[0];
+
+/** In a new tab, so that a half-filled form is still there afterwards. */
+function LegalLink({ to, children }: { to: string; children: string }) {
+  return (
+    <a
+      href={`/legal#${to}`}
+      target="_blank"
+      rel="noreferrer"
+      className="text-gold-ink underline underline-offset-2"
+    >
+      {children}
+    </a>
+  );
+}
+
+function Problem({ id, children }: { id: string; children?: string }) {
+  if (!children) return null;
+  return (
+    <p id={`${id}-problem`} className="mt-1.5 text-sm text-danger">
+      {children}
+    </p>
+  );
+}
+
+function Step({
+  number,
+  title,
+  children,
+}: {
+  number: number;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <p className="text-sm text-ink-3">Step {number} of 3</p>
+      <h1 className="mt-1 mb-6 font-display text-4xl font-medium text-balance">
+        {title}
+      </h1>
+      {children}
+    </>
+  );
+}
+
 export function Gate({
   onComplete,
   busy,
@@ -122,188 +149,92 @@ export function Gate({
 }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [uid, setUid] = useState("");
-  const [stepError, setStepError] = useState("");
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState<Errors>({});
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [preferredName, setPreferredName] = useState("");
-  const [gender, setGender] = useState("");
-  const [country, setCountry] = useState<Country>(COUNTRIES[0]);
-  const [countryOpen, setCountryOpen] = useState(false);
-  const [countryQuery, setCountryQuery] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [dd, setDd] = useState("");
-  const [mm, setMm] = useState("");
-  const [yyyy, setYyyy] = useState("");
-  const [agreed, setAgreed] = useState(false);
-
-  const [otp, setOtp] = useState("");
-  const [otpVisible, setOtpVisible] = useState(false);
-
-  const mmRef = useRef<HTMLInputElement>(null);
-  const yyyyRef = useRef<HTMLInputElement>(null);
-
-  // Escape must not dismiss the gate — there is nothing behind it to return to.
+  // Straight to the first thing that needs fixing.
   useEffect(() => {
-    const block = (event: KeyboardEvent) => {
-      if (event.key === "Escape") event.preventDefault();
+    const [first] = Object.keys(errors);
+    if (first) document.getElementById(first)?.focus();
+  }, [errors]);
+
+  function change(patch: Partial<Form>) {
+    setForm((current) => ({ ...current, ...patch }));
+  }
+
+  /** What every field shares: its value, and its problem in a way a screen reader finds. */
+  function field(name: Exclude<keyof Form, "agreed">, digitsOnly = false) {
+    return {
+      id: name,
+      value: form[name],
+      "aria-invalid": Boolean(errors[name]),
+      "aria-describedby": errors[name] ? `${name}-problem` : undefined,
+      onChange: (event: { target: { value: string } }) =>
+        change({
+          [name]: digitsOnly ? event.target.value.replace(/\D/g, "") : event.target.value,
+        }),
     };
-    document.addEventListener("keydown", block);
-    return () => document.removeEventListener("keydown", block);
-  }, []);
-
-  function startSignIn() {
-    setStepError("");
-    setUid(devUid());
-    setStep(2);
   }
 
-  function submitRegistration() {
-    if (!firstName.trim() || !lastName.trim())
-      return setStepError("Please enter your name.");
-    if (!preferredName.trim()) return setStepError("Please tell Bella what to call you.");
-    if (!gender) return setStepError("Please select a gender.");
-    if (mobile.length !== country.digits) {
-      return setStepError(`A ${country.name} number is ${country.digits} digits.`);
-    }
-    const age = ageOn(new Date(), Number(yyyy), Number(mm), Number(dd));
-    if (age === null || age < 0 || age > 120) {
-      return setStepError("Please enter a valid date of birth.");
-    }
-    if (age < MINIMUM_AGE) {
-      return setStepError(
-        `Bella is only for people aged ${MINIMUM_AGE} or over, so you cannot sign up.`,
-      );
-    }
-    if (!agreed) return setStepError("Please tick the box to agree before continuing.");
-    setStepError("");
-    setStep(3);
+  function submitProfile(event: FormEvent) {
+    event.preventDefault();
+    const found = problemsWith(form);
+    setErrors(found);
+    if (Object.keys(found).length === 0) setStep(3);
   }
 
-  function verify() {
-    if (otp !== DEV_OTP) return setStepError("That code is not right. Try 123456.");
-    setStepError("");
+  function submitCode(event: FormEvent) {
+    event.preventDefault();
+    if (form.code !== DEV_CODE) {
+      setErrors({ code: `That code is not right. The test code is ${DEV_CODE}.` });
+      return;
+    }
+    setErrors({});
     onComplete({
       uid,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      preferredName: preferredName.trim(),
-      gender,
-      phone: `${country.code}${mobile}`,
-      dateOfBirth: `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`,
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      preferredName: form.preferredName.trim(),
+      gender: form.gender,
+      phone: `${countryOf(form).code}${form.mobile}`,
+      dateOfBirth: [
+        form.year,
+        form.month.padStart(2, "0"),
+        form.day.padStart(2, "0"),
+      ].join("-"),
     });
   }
 
-  const message = stepError || error || "";
-  const filtered = COUNTRIES.filter((entry) =>
-    `${entry.name} ${entry.code}`.toLowerCase().includes(countryQuery.toLowerCase()),
-  );
+  const label = "mb-1.5 block text-sm font-medium";
 
   return (
-    <div
-      id="bella-gate"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(11,37,69,0.85)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
-        display: "flex",
-        zIndex: 150,
-        overflowY: "auto",
-        padding: 20,
-        boxSizing: "border-box",
-      }}
-    >
-      <div
-        style={{
-          background: NAVY,
-          borderRadius: 24,
-          width: 420,
-          maxWidth: "95vw",
-          // Centred when it fits. When it does not, the top can still be scrolled to.
-          margin: "auto",
-          boxShadow: "0 24px 80px rgba(0,0,0,0.4)",
-          border: "1px solid rgba(212,175,55,0.3)",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          id="gate-main-header"
-          style={{
-            padding: "28px 28px 20px",
-            textAlign: "center",
-            borderBottom: "1px solid rgba(212,175,55,0.2)",
-          }}
-        >
-          <div
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: "50%",
-              background: GOLD,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              margin: "0 auto 12px",
-            }}
-          >
-            <span
-              style={{
-                fontFamily: "var(--font-display), serif",
-                fontSize: 26,
-                fontWeight: 600,
-                color: NAVY,
-              }}
-            >
-              B
-            </span>
-          </div>
-          <div
-            style={{
-              fontFamily: "var(--font-display), serif",
-              fontSize: 22,
-              fontWeight: 600,
-              color: PALE,
-              marginBottom: 4,
-            }}
-          >
-            Welcome to Bella.ai
-          </div>
-          <div
-            style={{
-              fontSize: 11,
-              color: "rgba(245,230,200,0.5)",
-              letterSpacing: ".5px",
-            }}
-          >
-            create your account to get started
-          </div>
-        </div>
+    <div className="grid min-h-dvh max-lg:grid-rows-[auto_1fr] lg:grid-cols-[2fr_3fr]">
+      <div className="flex items-center gap-4 bg-navy px-6 py-4 text-gold-pale lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-start lg:justify-center lg:gap-8 lg:px-16">
+        <span className="lg:hidden">
+          <Seal size={40} />
+        </span>
+        <span className="max-lg:hidden">
+          <Seal size={112} />
+        </span>
+        <p className="font-display text-2xl font-semibold lg:text-6xl lg:font-medium">
+          Bella.ai
+        </p>
+        <p className="max-w-sm text-lg text-balance max-lg:hidden">
+          A companion for family and close friends
+        </p>
+      </div>
 
-        {/* ── Step 1 — sign in ─────────────────────────────────────────── */}
+      <main className="mx-auto w-full max-w-lg self-center px-5 py-8 lg:py-16">
         {step === 1 && (
-          <div id="gate-step-1" style={{ padding: "24px 28px" }}>
+          <Step number={1} title="Sign in or create your account">
             <button
-              onClick={startSignIn}
-              style={{
-                width: "100%",
-                padding: 13,
-                borderRadius: 12,
-                border: "1px solid rgba(245,230,200,0.2)",
-                background: "rgba(245,230,200,0.08)",
-                color: PALE,
-                fontSize: 14,
-                fontWeight: 500,
-                cursor: "pointer",
-                fontFamily: "var(--font-body), sans-serif",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 10,
+              className="btn btn-plain w-full"
+              onClick={() => {
+                setUid(devUid());
+                setStep(2);
               }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24">
+              <svg aria-hidden width="18" height="18" viewBox="0 0 24 24">
                 <path
                   fill="#4285F4"
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -323,497 +254,190 @@ export function Gate({
               </svg>
               Continue with Google
             </button>
-            <div
-              style={{
-                fontSize: 11,
-                color: "#ff6b6b",
-                minHeight: 16,
-                marginTop: 8,
-                textAlign: "center",
-              }}
-            >
-              {message}
-            </div>
-            <div
-              style={{
-                fontSize: 11.5,
-                color: "rgba(245,230,200,0.72)",
-                textAlign: "center",
-                marginTop: 16,
-                lineHeight: 1.75,
-              }}
-            >
-              Bella is only for people aged {MINIMUM_AGE} or over.
-              <br />
+            <p className="mt-6 text-sm text-ink-2">
               Continuing shares your name and email with Bella, so she can recognise you.
-              <br />
+              Bella is only for people aged {MINIMUM_AGE} or over.
+            </p>
+            <p className="mt-3 flex gap-4 text-sm">
               <LegalLink to="privacy">Privacy Notice</LegalLink>
-              {" · "}
               <LegalLink to="terms">Terms of Use</LegalLink>
-            </div>
-          </div>
+            </p>
+          </Step>
         )}
 
-        {/* ── Step 2 — profile ─────────────────────────────────────────── */}
         {step === 2 && (
-          <div id="gate-step-2" style={{ padding: "14px 20px 18px" }}>
-            <div
-              style={{
-                textAlign: "center",
-                paddingBottom: 12,
-                marginBottom: 12,
-                borderBottom: "1px solid rgba(212,175,55,0.2)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: GOLD,
-                  letterSpacing: ".5px",
-                }}
-              >
-                PLEASE COMPLETE YOUR PROFILE
-              </div>
-            </div>
-
-            <div
-              id="gate-google-account"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 16,
-                padding: 14,
-                background: "rgba(212,175,55,0.08)",
-                borderRadius: 14,
-                marginBottom: 16,
-                border: "1px solid rgba(212,175,55,0.2)",
-              }}
-            >
-              <div
-                title="Avatar upload arrives with Phase 5"
-                style={{
-                  width: 100,
-                  height: 100,
-                  borderRadius: "50%",
-                  border: "2px dashed rgba(212,175,55,0.6)",
-                  background: "rgba(212,175,55,0.1)",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 4,
-                  flexShrink: 0,
-                }}
-              >
-                <svg
-                  width="32"
-                  height="32"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="rgba(212,175,55,0.6)"
-                  strokeWidth="1.5"
-                >
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-                <span
-                  style={{
-                    fontSize: 9,
-                    color: "rgba(212,175,55,0.6)",
-                    letterSpacing: ".5px",
-                  }}
-                >
-                  ADD PHOTO
-                </span>
-              </div>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: 14,
-                    color: PALE,
-                    fontWeight: 600,
-                    marginBottom: 4,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {preferredName || firstName || "New account"}
-                </div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: "rgba(245,230,200,0.5)",
-                    marginBottom: 8,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {uid}@localhost
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke={GOLD}
-                    strokeWidth="2.5"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  <span style={{ fontSize: 10, color: GOLD, letterSpacing: ".3px" }}>
-                    Development sign-in
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ flex: 1 }}>
-                  <div style={label}>FIRST NAME *</div>
+          <Step number={2} title="Tell Bella who you are">
+            <form noValidate onSubmit={submitProfile} className="flex flex-col gap-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="firstName" className={label}>
+                    First name
+                  </label>
                   <input
-                    style={field}
-                    placeholder="First name"
-                    value={firstName}
-                    onChange={(event) => setFirstName(event.target.value)}
+                    {...field("firstName")}
+                    autoFocus
+                    className="field"
+                    autoComplete="given-name"
                   />
+                  <Problem id="firstName">{errors.firstName}</Problem>
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={label}>LAST NAME *</div>
+                <div>
+                  <label htmlFor="lastName" className={label}>
+                    Last name
+                  </label>
                   <input
-                    style={field}
-                    placeholder="Last name"
-                    value={lastName}
-                    onChange={(event) => setLastName(event.target.value)}
+                    {...field("lastName")}
+                    className="field"
+                    autoComplete="family-name"
                   />
+                  <Problem id="lastName">{errors.lastName}</Problem>
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ flex: 1 }}>
-                  <div style={label}>ADDRESSED AS *</div>
-                  <div
-                    style={{
-                      fontSize: 9,
-                      color: "rgba(245,230,200,0.35)",
-                      marginBottom: 4,
-                    }}
-                  >
-                    What should Bella call you?
-                  </div>
-                  <input
-                    style={field}
-                    placeholder="e.g. Asha, Ravi, Anita…"
-                    value={preferredName}
-                    onChange={(event) => setPreferredName(event.target.value)}
-                  />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={label}>GENDER *</div>
-                  <div style={{ fontSize: 9, marginBottom: 4 }}>&nbsp;</div>
+              <div>
+                <label htmlFor="preferredName" className={label}>
+                  What should Bella call you?
+                </label>
+                <input
+                  {...field("preferredName")}
+                  className="field"
+                  autoComplete="nickname"
+                />
+                <Problem id="preferredName">{errors.preferredName}</Problem>
+              </div>
+
+              <div>
+                <label htmlFor="gender" className={label}>
+                  Gender
+                </label>
+                <select {...field("gender")} className="field">
+                  <option value="" disabled>
+                    Choose
+                  </option>
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                  <option value="non_binary">Non-binary</option>
+                  <option value="prefer_not">Prefer not to say</option>
+                </select>
+                <Problem id="gender">{errors.gender}</Problem>
+              </div>
+
+              <fieldset>
+                <legend className={label}>Mobile number</legend>
+                <div className="flex gap-2">
                   <select
-                    style={field}
-                    value={gender}
-                    onChange={(event) => setGender(event.target.value)}
+                    {...field("country")}
+                    className="field max-w-40"
+                    aria-label="Country"
                   >
-                    <option value="" disabled>
-                      Select
-                    </option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="non_binary">Non-binary</option>
-                    <option value="prefer_not">Prefer not to say</option>
+                    {COUNTRIES.map(({ name, code }) => (
+                      <option key={name} value={name}>
+                        {code} {name}
+                      </option>
+                    ))}
                   </select>
+                  <input
+                    {...field("mobile", true)}
+                    type="tel"
+                    className="field tabular-nums"
+                    aria-label="Mobile number"
+                    autoComplete="tel-national"
+                  />
                 </div>
-              </div>
+                <Problem id="mobile">{errors.mobile}</Problem>
+              </fieldset>
 
-              <div>
-                <div style={label}>MOBILE NUMBER *</div>
-                <div style={{ display: "flex", gap: 8, position: "relative" }}>
-                  <div style={{ position: "relative", flexShrink: 0 }}>
-                    <div
-                      onClick={() => setCountryOpen((open) => !open)}
-                      style={{
-                        ...field,
-                        width: 150,
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 6,
-                      }}
-                    >
-                      <span>
-                        {country.flag} {country.name} {country.code}
-                      </span>
-                      <svg
-                        width="10"
-                        height="10"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="rgba(245,230,200,0.5)"
-                        strokeWidth="2"
-                      >
-                        <polyline points="6 9 12 15 18 9" />
-                      </svg>
+              <fieldset>
+                <legend className={label}>Date of birth</legend>
+                <div className="flex gap-3">
+                  {(
+                    [
+                      ["day", "Day", 2, "bday-day"],
+                      ["month", "Month", 2, "bday-month"],
+                      ["year", "Year", 4, "bday-year"],
+                    ] as const
+                  ).map(([name, text, length, autoComplete]) => (
+                    <div key={name} className={length === 4 ? "w-24" : "w-16"}>
+                      <label htmlFor={name} className="mb-1 block text-sm text-ink-2">
+                        {text}
+                      </label>
+                      <input
+                        {...field(name, true)}
+                        className="field tabular-nums"
+                        inputMode="numeric"
+                        maxLength={length}
+                        autoComplete={autoComplete}
+                      />
                     </div>
-
-                    {countryOpen && (
-                      <div
-                        style={{
-                          position: "absolute",
-                          top: "calc(100% + 4px)",
-                          left: 0,
-                          width: 240,
-                          background: NAVY,
-                          border: "1px solid rgba(212,175,55,0.3)",
-                          borderRadius: 10,
-                          zIndex: 20,
-                          maxHeight: 220,
-                          overflowY: "auto",
-                        }}
-                      >
-                        <input
-                          autoFocus
-                          style={{ ...field, borderRadius: 0, border: "none" }}
-                          placeholder="🔍 Search country…"
-                          value={countryQuery}
-                          onChange={(event) => setCountryQuery(event.target.value)}
-                        />
-                        {filtered.map((entry) => (
-                          <div
-                            key={`${entry.name}${entry.code}`}
-                            onClick={() => {
-                              setCountry(entry);
-                              setMobile("");
-                              setCountryOpen(false);
-                              setCountryQuery("");
-                            }}
-                            style={{
-                              padding: "9px 12px",
-                              fontSize: 12,
-                              color: PALE,
-                              cursor: "pointer",
-                            }}
-                          >
-                            {entry.flag} {entry.name} {entry.code}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <input
-                    style={{ ...field, flex: 1 }}
-                    placeholder={"X".repeat(country.digits)}
-                    inputMode="numeric"
-                    maxLength={country.digits}
-                    value={mobile}
-                    onChange={(event) => setMobile(event.target.value.replace(/\D/g, ""))}
-                  />
+                  ))}
                 </div>
-              </div>
+                <Problem id="day">{errors.day}</Problem>
+              </fieldset>
 
               <div>
-                <div style={label}>DATE OF BIRTH *</div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {/* Never ticked in advance: that would not be consent. */}
+                <label className="flex items-start gap-3 text-sm text-ink-2">
                   <input
-                    style={{ ...field, width: 60, textAlign: "center" }}
-                    placeholder="DD"
-                    maxLength={2}
-                    inputMode="numeric"
-                    value={dd}
-                    onChange={(event) => {
-                      const value = event.target.value.replace(/\D/g, "");
-                      setDd(value);
-                      if (value.length === 2) mmRef.current?.focus();
-                    }}
+                    id="agreed"
+                    type="checkbox"
+                    className="mt-0.5 size-5 shrink-0 accent-gold-ink"
+                    checked={form.agreed}
+                    aria-invalid={Boolean(errors.agreed)}
+                    aria-describedby={errors.agreed ? "agreed-problem" : undefined}
+                    onChange={(event) => change({ agreed: event.target.checked })}
                   />
-                  <span style={{ color: "rgba(245,230,200,0.4)" }}>/</span>
-                  <input
-                    ref={mmRef}
-                    style={{ ...field, width: 60, textAlign: "center" }}
-                    placeholder="MM"
-                    maxLength={2}
-                    inputMode="numeric"
-                    value={mm}
-                    onChange={(event) => {
-                      const value = event.target.value.replace(/\D/g, "");
-                      setMm(value);
-                      if (value.length === 2) yyyyRef.current?.focus();
-                    }}
-                  />
-                  <span style={{ color: "rgba(245,230,200,0.4)" }}>/</span>
-                  <input
-                    ref={yyyyRef}
-                    style={{ ...field, width: 78, textAlign: "center" }}
-                    placeholder="YYYY"
-                    maxLength={4}
-                    inputMode="numeric"
-                    value={yyyy}
-                    onChange={(event) => setYyyy(event.target.value.replace(/\D/g, ""))}
-                  />
-                </div>
+                  <span>
+                    I agree that Bella may store these details and our conversations, so
+                    she can recognise me and remember what we talk about. I can ask for
+                    all of it to be deleted at any time. I have read the{" "}
+                    <LegalLink to="privacy">Privacy Notice</LegalLink> and the{" "}
+                    <LegalLink to="terms">Terms of Use</LegalLink>.
+                  </span>
+                </label>
+                <Problem id="agreed">{errors.agreed}</Problem>
               </div>
-            </div>
 
-            {/* Never ticked in advance: that would not be consent. */}
-            <label
-              style={{
-                display: "flex",
-                gap: 10,
-                alignItems: "flex-start",
-                padding: "12px 13px",
-                marginTop: 14,
-                border: "1px solid rgba(212,175,55,0.35)",
-                borderRadius: 12,
-                background: "rgba(212,175,55,0.06)",
-                fontSize: 12,
-                color: "rgba(245,230,200,0.85)",
-                lineHeight: 1.65,
-                cursor: "pointer",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={agreed}
-                onChange={(event) => setAgreed(event.target.checked)}
-                style={{ width: 18, height: 18, flexShrink: 0, accentColor: GOLD }}
-              />
-              <span>
-                I agree that Bella may store these details and our conversations, so she
-                can recognise me and remember what we talk about. I can ask for all of it
-                to be deleted at any time. I have read the{" "}
-                <LegalLink to="privacy">Privacy Notice</LegalLink> and the{" "}
-                <LegalLink to="terms">Terms of Use</LegalLink>.
-              </span>
-            </label>
-
-            <div
-              style={{ fontSize: 11, color: "#ff6b6b", minHeight: 16, marginTop: 8 }}
-              role="alert"
-            >
-              {message}
-            </div>
-
-            <button onClick={submitRegistration} style={primaryButton}>
-              Verify Mobile &amp; Continue →
-            </button>
-
-            <div
-              style={{
-                fontSize: 9,
-                color: "rgba(245,230,200,0.3)",
-                textAlign: "center",
-                marginTop: 10,
-              }}
-            >
-              * All fields are required
-            </div>
-          </div>
+              <button className="btn btn-primary mt-1">Continue</button>
+              <p className="text-center text-sm text-ink-3">Test sign-in as {uid}</p>
+            </form>
+          </Step>
         )}
 
-        {/* ── Step 3 — OTP ─────────────────────────────────────────────── */}
         {step === 3 && (
-          <div id="gate-step-3" style={{ padding: "24px 28px" }}>
-            <div
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                color: GOLD,
-                letterSpacing: ".5px",
-                textAlign: "center",
-              }}
-            >
-              VERIFY YOUR MOBILE
-            </div>
-            <div
-              style={{
-                fontSize: 11,
-                color: "rgba(245,230,200,0.5)",
-                textAlign: "center",
-                margin: "8px 0 16px",
-              }}
-            >
-              We sent a code to {country.code} {mobile}
-            </div>
-
-            <div style={{ display: "flex", gap: 8 }}>
-              <input
-                autoFocus
-                style={{ ...field, flex: 1, letterSpacing: 4, textAlign: "center" }}
-                type={otpVisible ? "text" : "password"}
-                placeholder="Enter OTP"
-                maxLength={6}
-                inputMode="numeric"
-                value={otp}
-                onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
-                onKeyDown={(event) => event.key === "Enter" && verify()}
-              />
-              <button
-                onClick={() => setOtpVisible((visible) => !visible)}
-                title="Show/Hide OTP"
-                style={{
-                  ...field,
-                  width: 46,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                👁
+          <Step number={3} title="Check your mobile number">
+            <form noValidate onSubmit={submitCode} className="flex flex-col gap-5">
+              <div>
+                <label htmlFor="code" className={label}>
+                  Code for {countryOf(form).code} {form.mobile}
+                </label>
+                <input
+                  {...field("code", true)}
+                  autoFocus
+                  className="field text-center tracking-[0.3em] tabular-nums"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                />
+                <Problem id="code">{errors.code}</Problem>
+                <p className="mt-2 text-sm text-ink-2">
+                  No message is sent while Bella is being built. Use {DEV_CODE}.
+                </p>
+              </div>
+              {error && (
+                <p role="alert" className="text-sm text-danger">
+                  {error}
+                </p>
+              )}
+              <button className="btn btn-primary" disabled={busy}>
+                {busy ? "One moment…" : "Start talking to Bella"}
               </button>
-            </div>
-
-            <div
-              style={{ fontSize: 11, color: "#ff6b6b", minHeight: 16, marginTop: 8 }}
-              role="alert"
-            >
-              {message}
-            </div>
-
-            <button onClick={verify} disabled={busy} style={primaryButton}>
-              {busy ? "Entering…" : "Verify & Enter Bella"}
-            </button>
-
-            <button
-              onClick={() => setStep(2)}
-              style={{
-                width: "100%",
-                marginTop: 8,
-                padding: 10,
-                background: "none",
-                border: "none",
-                color: "rgba(245,230,200,0.5)",
-                fontSize: 11,
-                cursor: "pointer",
-                fontFamily: "var(--font-body), sans-serif",
-              }}
-            >
-              ← Change details
-            </button>
-
-            <div
-              style={{
-                fontSize: 10,
-                color: "rgba(245,230,200,0.35)",
-                textAlign: "center",
-                marginTop: 12,
-                lineHeight: 1.6,
-              }}
-            >
-              Test users: enter <strong style={{ color: GOLD }}>{DEV_OTP}</strong> if you
-              are registered as a test number
-            </div>
-          </div>
+              <button type="button" className="btn text-ink-2" onClick={() => setStep(2)}>
+                Change my details
+              </button>
+            </form>
+          </Step>
         )}
-      </div>
+      </main>
     </div>
   );
 }
