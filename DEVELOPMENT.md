@@ -81,6 +81,33 @@ the prompt, and bills your key. Delete `compose.override.yaml` and run `make up`
 
 ---
 
+## Use real Google sign-in
+
+By default **Continue with Google** makes a test account and never contacts Google. For real
+accounts, put the settings of a Firebase project in `.env` and run `make up`:
+
+```bash
+AUTH_PROVIDER=firebase
+FIREBASE_PROJECT_ID=your-project-id
+FIREBASE_API_KEY=your-web-api-key
+```
+
+Both values are in the Firebase console under **Project settings**. The key is public, because every
+visitor's browser is given it. The project needs Google as a sign-in method, and its list of
+authorised domains must contain the address where you open Bella.
+
+Bella's own project already allows `localhost`. Its values are in the old page:
+
+```bash
+git show origin/main:index.html | grep -A 4 "const FIREBASE_CONFIG"
+```
+
+With real sign-in, the API accepts only Gmail addresses, which is the owner's rule. The form leaves
+out the mobile number, because nothing sends a code yet. Your test accounts stay in the database, and
+you can use them again after setting `AUTH_PROVIDER=mock`.
+
+---
+
 ## After pulling changes
 
 ```bash

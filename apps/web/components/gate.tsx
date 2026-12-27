@@ -3,17 +3,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { MINIMUM_AGE, ageOn } from "@/lib/age";
+import { prepareGoogle, type FirebaseSettings } from "@/lib/google";
+import type { Identity } from "@/lib/identity";
 import { Seal } from "@/components/seal";
 
 /**
- * Signing up in three steps: sign in, complete a profile, verify a mobile number. Only then
- * does the chat appear.
+ * Signing up: choose a Google account, then fill in the form. Whoever has done so before
+ * goes straight in after the first step.
  *
- * Two honest differences while Firebase is not yet wired (Phase 6):
- *   - the Google button mints a development identity that is stable per browser, so a
- *     returning visitor lands on the same account, and skips the form;
- *   - the code step accepts `123456`.
- * Everything the form collects is real and is persisted through `PATCH /me`.
+ * Without a Firebase project the button makes a test account instead, and a third step
+ * stands in for checking the mobile number. With one, the number is not asked for: the API
+ * takes it only from the provider, and nothing texts a code yet.
  */
 
 const DEV_CODE = "123456";
@@ -30,24 +30,13 @@ const COUNTRIES = [
 ] as const;
 
 export interface Registration {
-  uid: string;
+  identity: Identity;
   firstName: string;
   lastName: string;
   preferredName: string;
   gender: string;
-  phone: string;
+  phone?: string;
   dateOfBirth: string;
-}
-
-export const DEV_UID_KEY = "bella.dev-uid";
-
-function devUid(): string {
-  let uid = localStorage.getItem(DEV_UID_KEY);
-  if (!uid) {
-    uid = `local_${crypto.randomUUID().slice(0, 8)}`;
-    localStorage.setItem(DEV_UID_KEY, uid);
-  }
-  return uid;
 }
 
 const EMPTY = {
@@ -67,7 +56,7 @@ type Form = typeof EMPTY;
 /** By the id of the field to go back to. */
 type Errors = Partial<Record<keyof Form, string>>;
 
-function problemsWith(form: Form): Errors {
+function problemsWith(form: Form, asksMobile: boolean): Errors {
   const errors: Errors = {};
   if (!form.firstName.trim()) errors.firstName = "Enter your first name";
   if (!form.lastName.trim()) errors.lastName = "Enter your last name";
@@ -77,7 +66,7 @@ function problemsWith(form: Form): Errors {
   if (!form.gender) errors.gender = "Choose an option";
 
   const { digits } = countryOf(form);
-  if (form.mobile.length !== digits) {
+  if (asksMobile && form.mobile.length !== digits) {
     errors.mobile = `A number in ${form.country} has ${digits} digits`;
   }
 
@@ -120,16 +109,20 @@ function Problem({ id, children }: { id: string; children?: string }) {
 
 function Step({
   number,
+  of,
   title,
   children,
 }: {
   number: number;
+  of: number;
   title: string;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <p className="text-sm text-ink-3">Step {number} of 3</p>
+      <p className="text-sm text-ink-3">
+        Step {number} of {of}
+      </p>
       <h1 className="mt-1 mb-6 font-display text-4xl font-medium text-balance">
         {title}
       </h1>
@@ -139,21 +132,30 @@ function Step({
 }
 
 export function Gate({
+  firebase,
   onSignIn,
   onComplete,
   busy,
   error,
 }: {
-  /** Resolves to true for somebody who still has to sign up. */
-  onSignIn: (uid: string) => Promise<boolean>;
+  /** Null means the test sign-in. */
+  firebase: FirebaseSettings | null;
+  /** Resolves to whoever still has to sign up. */
+  onSignIn: () => Promise<Identity | null>;
   onComplete: (registration: Registration) => void;
   busy: boolean;
   error: string | null;
 }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [uid, setUid] = useState("");
+  const [identity, setIdentity] = useState<Identity | null>(null);
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
+
+  const steps = firebase ? 2 : 3;
+
+  useEffect(() => {
+    if (firebase) void prepareGoogle(firebase);
+  }, [firebase]);
 
   // Straight to the first thing that needs fixing.
   useEffect(() => {
@@ -181,9 +183,11 @@ export function Gate({
 
   function submitProfile(event: FormEvent) {
     event.preventDefault();
-    const found = problemsWith(form);
+    const found = problemsWith(form, !firebase);
     setErrors(found);
-    if (Object.keys(found).length === 0) setStep(3);
+    if (Object.keys(found).length > 0) return;
+    if (firebase) finish();
+    else setStep(3);
   }
 
   function submitCode(event: FormEvent) {
@@ -193,13 +197,18 @@ export function Gate({
       return;
     }
     setErrors({});
+    finish();
+  }
+
+  function finish() {
+    if (!identity) return;
     onComplete({
-      uid,
+      identity,
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       preferredName: form.preferredName.trim(),
       gender: form.gender,
-      phone: `${countryOf(form).code}${form.mobile}`,
+      phone: firebase ? undefined : `${countryOf(form).code}${form.mobile}`,
       dateOfBirth: [
         form.year,
         form.month.padStart(2, "0"),
@@ -209,6 +218,7 @@ export function Gate({
   }
 
   const label = "mb-1.5 block text-sm font-medium";
+  const start = busy ? "One moment…" : "Start talking to Bella";
   const failure = error && (
     <p role="alert" className="mt-3 text-sm text-danger">
       {error}
@@ -234,14 +244,16 @@ export function Gate({
 
       <main className="mx-auto w-full max-w-lg self-center px-5 py-8 lg:py-16">
         {step === 1 && (
-          <Step number={1} title="Sign in or create your account">
+          <Step number={1} of={steps} title="Sign in or create your account">
             <button
               className="btn btn-plain w-full"
               disabled={busy}
               onClick={async () => {
-                const id = devUid();
-                setUid(id);
-                if (await onSignIn(id)) setStep(2);
+                const person = await onSignIn();
+                if (!person) return;
+                setIdentity(person);
+                change({ firstName: person.firstName, lastName: person.lastName });
+                setStep(2);
               }}
             >
               <svg aria-hidden width="18" height="18" viewBox="0 0 24 24">
@@ -265,10 +277,12 @@ export function Gate({
               {busy ? "One moment…" : "Continue with Google"}
             </button>
             {failure}
-            <p className="mt-4 text-sm text-ink-2">
-              Google is not connected while Bella is being built. This button makes a test
-              account that belongs to this browser.
-            </p>
+            {!firebase && (
+              <p className="mt-4 text-sm text-ink-2">
+                Google is not connected here. This button makes a test account that
+                belongs to this browser.
+              </p>
+            )}
             <p className="mt-6 text-sm text-ink-2">
               Continuing shares your name and email with Bella, so she can recognise you.
               Bella is only for people aged {MINIMUM_AGE} or over.
@@ -281,7 +295,7 @@ export function Gate({
         )}
 
         {step === 2 && (
-          <Step number={2} title="Tell Bella who you are">
+          <Step number={2} of={steps} title="Tell Bella who you are">
             <form noValidate onSubmit={submitProfile} className="flex flex-col gap-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
@@ -337,30 +351,32 @@ export function Gate({
                 <Problem id="gender">{errors.gender}</Problem>
               </div>
 
-              <fieldset>
-                <legend className={label}>Mobile number</legend>
-                <div className="flex gap-2">
-                  <select
-                    {...field("country")}
-                    className="field max-w-40"
-                    aria-label="Country"
-                  >
-                    {COUNTRIES.map(({ name, code }) => (
-                      <option key={name} value={name}>
-                        {code} {name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    {...field("mobile", true)}
-                    type="tel"
-                    className="field tabular-nums"
-                    aria-label="Mobile number"
-                    autoComplete="tel-national"
-                  />
-                </div>
-                <Problem id="mobile">{errors.mobile}</Problem>
-              </fieldset>
+              {!firebase && (
+                <fieldset>
+                  <legend className={label}>Mobile number</legend>
+                  <div className="flex gap-2">
+                    <select
+                      {...field("country")}
+                      className="field max-w-40"
+                      aria-label="Country"
+                    >
+                      {COUNTRIES.map(({ name, code }) => (
+                        <option key={name} value={name}>
+                          {code} {name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      {...field("mobile", true)}
+                      type="tel"
+                      className="field tabular-nums"
+                      aria-label="Mobile number"
+                      autoComplete="tel-national"
+                    />
+                  </div>
+                  <Problem id="mobile">{errors.mobile}</Problem>
+                </fieldset>
+              )}
 
               <fieldset>
                 <legend className={label}>Date of birth</legend>
@@ -412,14 +428,27 @@ export function Gate({
                 <Problem id="agreed">{errors.agreed}</Problem>
               </div>
 
-              <button className="btn btn-primary mt-1">Continue</button>
-              <p className="text-center text-sm text-ink-3">Test sign-in as {uid}</p>
+              {firebase && failure}
+              <button className="btn btn-primary mt-1" disabled={busy}>
+                {firebase ? start : "Continue"}
+              </button>
+              <p className="text-center text-sm text-ink-3">{identity?.label}</p>
+              {firebase && (
+                <button
+                  type="button"
+                  className="btn text-ink-2"
+                  disabled={busy}
+                  onClick={() => setStep(1)}
+                >
+                  Use another account
+                </button>
+              )}
             </form>
           </Step>
         )}
 
         {step === 3 && (
-          <Step number={3} title="Check your mobile number">
+          <Step number={3} of={steps} title="Check your mobile number">
             <form noValidate onSubmit={submitCode} className="flex flex-col gap-5">
               <div>
                 <label htmlFor="code" className={label}>
@@ -440,7 +469,7 @@ export function Gate({
               </div>
               {failure}
               <button className="btn btn-primary" disabled={busy}>
-                {busy ? "One moment…" : "Start talking to Bella"}
+                {start}
               </button>
               <button type="button" className="btn text-ink-2" onClick={() => setStep(2)}>
                 Change my details

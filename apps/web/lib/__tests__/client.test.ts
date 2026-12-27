@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SESSION_KEY, api, streamReply } from "@/lib/client";
+import { testIdentity } from "@/lib/identity";
 import { LEGAL_VERSION } from "@/lib/legal";
 
 const tokenFor = (person: string, issue: number) =>
@@ -179,13 +180,8 @@ describe("an expired access token", () => {
   });
 });
 
-it("signs in with a development token the API can decode", async () => {
-  fetchMock.mockResolvedValue(json({}));
-
-  await api.signIn("dev-ann", "Ann");
-
-  const { id_token } = JSON.parse(fetchMock.mock.lastCall?.[1].body as string);
-  const parts = (id_token as string).split(".");
+it("makes a test token the API can decode", async () => {
+  const parts = (await testIdentity().token()).split(".");
   expect(parts).toHaveLength(3);
   for (const part of parts) {
     expect(Buffer.from(part, "base64url").toString("base64url")).toBe(part);

@@ -240,39 +240,6 @@ async function requestAll<T>(path: string, token: string): Promise<{ items: T[] 
   return { items };
 }
 
-/**
- * A development sign-in.
- *
- * The API runs with `AUTH_PROVIDER=mock` locally, which reads an unsigned token's claims
- * without verifying them. This builds one of the right shape. In every deployed
- * environment `AUTH_PROVIDER=firebase` and settings refuse to start otherwise, so this
- * path cannot be used to impersonate anyone anywhere real.
- */
-function developmentIdToken(uid: string, name?: string, phone?: string): string {
-  const encode = (value: object) =>
-    btoa(JSON.stringify(value))
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
-
-  const now = Math.floor(Date.now() / 1000);
-  return [
-    encode({ alg: "HS256", typ: "JWT" }),
-    encode({
-      sub: uid,
-      name,
-      email: `${uid}@example.test`,
-      email_verified: true,
-      ...(phone ? { phone_number: phone } : {}),
-      iat: now,
-      exp: now + 3600,
-      firebase: { sign_in_provider: "google.com" },
-    }),
-    // Not checked in mock mode, but the API still refuses one that is not valid base64url.
-    encode({ signature: "none" }),
-  ].join(".");
-}
-
 const LEGAL_KINDS = ["privacy", "terms"];
 
 /** The latest message sent, until the server has accepted it. */
@@ -285,12 +252,12 @@ export const api = {
    * shortcut: whoever has not agreed to the newest legal text fills in the whole form
    * again; ask only for the tick once there are people to ask.
    */
-  async signInAgain(uid: string): Promise<SessionResponse | null> {
+  async signInAgain(idToken: string): Promise<SessionResponse | null> {
     try {
       const session = await request<SessionResponse>("/auth/session", null, {
         method: "POST",
         body: JSON.stringify({
-          id_token: developmentIdToken(uid),
+          id_token: idToken,
           device_name: "Browser",
           create: false,
         }),
@@ -310,13 +277,10 @@ export const api = {
     }
   },
 
-  signIn(uid: string, name: string, phone?: string): Promise<SessionResponse> {
+  signIn(idToken: string): Promise<SessionResponse> {
     return request<SessionResponse>("/auth/session", null, {
       method: "POST",
-      body: JSON.stringify({
-        id_token: developmentIdToken(uid, name, phone),
-        device_name: "Browser",
-      }),
+      body: JSON.stringify({ id_token: idToken, device_name: "Browser" }),
     });
   },
 

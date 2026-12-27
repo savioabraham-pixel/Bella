@@ -12,7 +12,9 @@ import {
   type StoredSession,
   type Thread,
 } from "@/lib/client";
-import { DEV_UID_KEY, Gate, type Registration } from "@/components/gate";
+import { googleIdentity, type FirebaseSettings } from "@/lib/google";
+import { forgetTestIdentity, testIdentity, type Identity } from "@/lib/identity";
+import { Gate, type Registration } from "@/components/gate";
 import { Composer } from "@/components/composer";
 import { MessageList } from "@/components/message-list";
 import { Sidebar } from "@/components/sidebar";
@@ -28,10 +30,10 @@ import { Seal } from "@/components/seal";
  * Everything on screen is somebody's private conversation. Starting over leaves no list to
  * forget to clear, and no late response that could put one back in front of the next person.
  */
-export function ChatShell() {
+export function ChatShell({ firebase }: { firebase: FirebaseSettings | null }) {
   const [visit, setVisit] = useState(0);
   const startOver = useCallback(() => setVisit((current) => current + 1), []);
-  return <Shell key={visit} onSignedOut={startOver} />;
+  return <Shell key={visit} firebase={firebase} onSignedOut={startOver} />;
 }
 
 /**
@@ -39,7 +41,14 @@ export function ChatShell() {
  * moving part is a single in-flight reply. `streaming` holds the id of the assistant row
  * being written, which is what tells the composer to offer Stop instead of Send.
  */
-function Shell({ onSignedOut }: { onSignedOut: () => void }) {
+function Shell({
+  firebase,
+  onSignedOut,
+}: {
+  /** Null means the test sign-in. */
+  firebase: FirebaseSettings | null;
+  onSignedOut: () => void;
+}) {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
@@ -113,7 +122,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   /** Somebody else is at the keyboard, so they must not be given the same account. */
   const notYou = useCallback(() => {
-    localStorage.removeItem(DEV_UID_KEY);
+    forgetTestIdentity();
     signOut();
   }, [signOut]);
 
@@ -122,24 +131,23 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
     setSession(next);
   }, []);
 
-  /** Resolves to true for somebody who still has to sign up. */
-  const signIn = useCallback(
-    async (uid: string) => {
-      setSigningIn(true);
-      setAuthError(null);
-      try {
-        const known = await api.signInAgain(uid);
-        if (known) enter({ token: known.access_token, user: known.user });
-        return known === null;
-      } catch (caught) {
-        setAuthError(caught instanceof Error ? caught.message : "Could not sign in.");
-        return false;
-      } finally {
-        setSigningIn(false);
-      }
-    },
-    [enter],
-  );
+  /** Resolves to whoever still has to sign up. */
+  const signIn = useCallback(async (): Promise<Identity | null> => {
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      const identity = firebase ? await googleIdentity(firebase) : testIdentity();
+      if (!identity) return null;
+      const known = await api.signInAgain(await identity.token());
+      if (!known) return identity;
+      enter({ token: known.access_token, user: known.user });
+    } catch (caught) {
+      setAuthError(caught instanceof Error ? caught.message : "Could not sign in.");
+    } finally {
+      setSigningIn(false);
+    }
+    return null;
+  }, [firebase, enter]);
 
   const register = useCallback(
     async (registration: Registration) => {
@@ -147,9 +155,7 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
       setAuthError(null);
       try {
         const response = await api.signIn(
-          registration.uid,
-          registration.preferredName,
-          registration.phone,
+          await registration.identity.token(registration.phone),
         );
         const next = { token: response.access_token, user: response.user };
 
@@ -479,7 +485,13 @@ function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
   if (!session)
     return (
-      <Gate onSignIn={signIn} onComplete={register} busy={signingIn} error={authError} />
+      <Gate
+        firebase={firebase}
+        onSignIn={signIn}
+        onComplete={register}
+        busy={signingIn}
+        error={authError}
+      />
     );
 
   const thread = threads.find(({ id }) => id === threadId);

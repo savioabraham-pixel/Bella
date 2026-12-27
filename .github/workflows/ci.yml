@@ -165,6 +165,7 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379/0
           JWT_SECRET: build-time-placeholder-not-used
           FIREBASE_PROJECT_ID: placeholder
+          FIREBASE_API_KEY: placeholder
           LLM_API_KEY: placeholder
           CORS_ORIGINS: https://api.example.test
           TRUSTED_HOSTS: "*"
@@ -203,6 +204,7 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379/0
           JWT_SECRET: build-time-placeholder-not-used
           FIREBASE_PROJECT_ID: placeholder
+          FIREBASE_API_KEY: placeholder
           LLM_API_KEY: placeholder
           CORS_ORIGINS: https://api.example.test
           TRUSTED_HOSTS: "*"

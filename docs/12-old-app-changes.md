@@ -26,7 +26,7 @@ The new app has these by design:
 
 | # | What | In the new app today | Phase |
 |---|---|---|---|
-| 1 | Google and phone sign-in, "Not you?", and changing a phone number before or after losing it | Test sign-in only | 2, 6 |
+| 1 | Google and phone sign-in, "Not you?", and changing a phone number before or after losing it | Google and "Not you?" are done, for Gmail addresses only. Phone numbers are not | 2, 6 |
 | 2 | Consent tick box, privacy notice, over-18 check | At sign-up, with a draft text that the owner still has to approve. People who are moved from the old app must be asked too | 2, 7 |
 | 3 | Deleting an account, and downloading your data | Database table only | 7 |
 | 4 | Moving existing accounts, conversations and memories out of the Google Sheet | Not started | 2, 4 |

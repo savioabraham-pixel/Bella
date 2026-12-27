@@ -38,9 +38,11 @@ Keep the `-b beta`. Without it you get `main`, where these commands don't exist.
 
 Open http://localhost:3000.
 
-1. Tap through the greeting and choose **Continue with Google**. This makes a test account on your machine and doesn't contact Google.
+1. Choose **Continue with Google**. This makes a test account on your machine and doesn't contact Google.
 2. Fill in the form. Invented details are fine, but the phone number needs the right number of digits.
 3. Enter the code `123456`.
+
+To use your own Google account instead, [switch on real sign-in](DEVELOPMENT.md#use-real-google-sign-in).
 
 Bella will repeat your messages back to you. The replies come from a built-in test model, so you need no API key and nothing is billed. To get real answers, [connect Gemini](DEVELOPMENT.md#use-the-real-model).
 
@@ -63,7 +65,7 @@ The API can also store preferences and the people in your life, but there is no 
 
 Still to come:
 
-- real sign-in with Google or a phone number
+- checking a mobile number with a text message
 - long-term memory
 - reading documents
 - voice
@@ -81,7 +83,7 @@ The browser never holds the model's API key. Postgres itself checks whose row is
 
 ## Putting it on a server
 
-Don't do this yet. The web app has only the test sign-in, and the API refuses to start with it in production. The included database uses development passwords, and nothing sets up HTTPS or backups. The plan for hosting is in [docs/07-infra-devops.md](docs/07-infra-devops.md).
+Don't do this yet. The included database uses development passwords, and nothing sets up HTTPS or backups. The API refuses to start in production with the test sign-in, so a server needs [real Google sign-in](DEVELOPMENT.md#use-real-google-sign-in) too. The plan for hosting is in [docs/07-infra-devops.md](docs/07-infra-devops.md).
 
 ## Documentation
 

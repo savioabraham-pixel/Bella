@@ -28,6 +28,8 @@ real, identifiable people who did not choose a threat model. That raises the bar
 ## 2. Authentication & session
 
 - **IdP:** Firebase Auth (Google + phone OTP) — retained.
+- **Who may sign in:** verified Gmail addresses only. This is the owner's rule from October 2026, and
+  the API enforces it.
 - **Verification:** ID token signature checked against Google's JWKs (cached, refreshed on
   `kid` miss); audience, issuer, `exp`, `iat`, and `auth_time` all validated.
 - **Session:** access JWT, 15 minutes, `HS256` on a rotating secret or `RS256` with JWKS;

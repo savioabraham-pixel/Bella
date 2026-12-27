@@ -27,7 +27,7 @@ from cryptography.x509 import load_pem_x509_certificate
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from app.core.config import Settings
-from app.core.errors import ServiceUnavailableError, UnauthorizedError
+from app.core.errors import ForbiddenError, ServiceUnavailableError, UnauthorizedError
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -36,6 +36,11 @@ _ALGORITHM: Final = "RS256"
 _MAX_UID_LENGTH: Final = 128
 _CACHE_CONTROL_MAX_AGE = re.compile(r"max-age=(\d+)")
 _CERT_FETCH_TIMEOUT_SECONDS: Final = 5.0
+# A token arrives within a second of being issued. With a clock slightly behind Google's it
+# would look as if it came from the future, and be refused.
+_CLOCK_SKEW_SECONDS: Final = 10
+# The owner's rule. The page cannot enforce it, because anyone can call the API directly.
+_ALLOWED_EMAILS: Final = ("@gmail.com", "@googlemail.com")
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +122,7 @@ class FirebaseVerifier:
                 algorithms=[_ALGORITHM],
                 audience=self._project_id,
                 issuer=self._issuer,
+                leeway=_CLOCK_SKEW_SECONDS,
                 options={"require": ["exp", "iat", "aud", "iss", "sub"]},
             )
         except jwt.ExpiredSignatureError as exc:
@@ -129,7 +135,13 @@ class FirebaseVerifier:
                 "That sign-in token is not valid.", code="id_token_invalid"
             ) from exc
 
-        return _claims_from_payload(payload)
+        claims = _claims_from_payload(payload)
+        if not (claims.email_verified and (claims.email or "").lower().endswith(_ALLOWED_EMAILS)):
+            raise ForbiddenError(
+                "Bella accepts Gmail accounts only. Please sign in with your @gmail.com address.",
+                code="gmail_only",
+            )
+        return claims
 
     async def _public_key(self, kid: str) -> PublicKeyTypes | None:
         now = dt.datetime.now(tz=dt.UTC)

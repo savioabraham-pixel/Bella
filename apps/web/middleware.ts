@@ -37,14 +37,12 @@ export function middleware(request: NextRequest) {
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob:",
     "font-src 'self' data:",
-    // The API is same-origin through the rewrite in next.config.ts. The Firebase origins
-    // are for Phase 6's real sign-in; ws: is the dev server's hot reload channel.
+    // The API is same-origin through the rewrite in next.config.ts. Google sign-in talks to
+    // googleapis.com; ws: is the dev server's hot reload channel.
     [
       "connect-src 'self'",
       process.env.NEXT_PUBLIC_API_URL ?? "",
       "https://*.googleapis.com",
-      "https://*.firebaseio.com",
-      "wss://*.firebaseio.com",
       isDevelopment ? "ws: http://localhost:* http://127.0.0.1:*" : "",
     ]
       .filter(Boolean)

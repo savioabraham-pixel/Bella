@@ -61,6 +61,7 @@ POST /v1/auth/session
 
 A first sign-in creates the account. With `"create": false` nothing is stored, and somebody without
 an account gets a 404 `account_not_found`; the web app then shows the sign-up form.
+With real Google sign-in, anything but a verified Gmail address gets a 403 `gmail_only`.
 `onboarding_complete` is true once the preferred name and the date of birth are known.
 
 ## Profile

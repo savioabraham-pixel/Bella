@@ -16,6 +16,10 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import NullPool, make_url, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
+# Before the settings are read. A developer who signs in with Google for real has the other
+# value in `.env`, and the suite makes its own people.
+os.environ["AUTH_PROVIDER"] = "mock"
+
 from app.core.config import Settings, get_settings
 from app.core.redis import close_redis, init_redis
 from app.db.session import dispose_engine, init_engine
