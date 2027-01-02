@@ -21,7 +21,7 @@ You need Git, `make`, and Docker with Compose v2. Docker brings everything else,
 | macOS | Docker Desktop or [Colima](#colima-on-a-mac), and Apple's command line tools (`xcode-select --install`) for Git and `make` |
 | Windows | Docker Desktop and WSL2, with Git and `make` inside WSL2. Run every command there. |
 
-The setup has been tested on Linux only. Docker has to be running before you start: open Docker Desktop, or run `colima start`.
+The setup has been tested on Linux, and on a Mac with Colima. Docker has to be running before you start: open Docker Desktop, or run `colima start`.
 
 ```bash
 git clone -b beta https://github.com/savioabraham-pixel/Bella.git
@@ -35,6 +35,8 @@ Keep the `-b beta`. Without it you get `main`, where these commands don't exist.
 `docker compose ps` should list five services, all `healthy` after a minute or so. If one can't start because a port is in use, free it: Bella uses 1025, 3000, 5432, 6379, 8000 and 8025.
 
 If `make bootstrap` stops with `failed to connect to the docker API`, Docker isn't running. Start it and run `make bootstrap` again.
+
+If the page shows `Module not found`, this computer probably had Bella before, and Docker is still using the old packages, even in a new clone. The commands in [Get the latest version](#get-the-latest-version) replace them.
 
 ### Colima on a Mac
 
