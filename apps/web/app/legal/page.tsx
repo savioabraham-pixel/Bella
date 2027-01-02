@@ -62,6 +62,7 @@ export default function LegalPage() {
               "What Bella remembers about you: lasting facts that you tell her, such as who is in your life and what you like. She should store facts about health, grief, money, faith and similar matters only when you ask her to. An AI model makes that choice and can be wrong, so look at My Memory now and then.",
               "Your time zone, taken from your browser each time you open Bella, so that she knows what time it is where you are.",
               "The language Bella should reply in, if you picked one, and the feedback you send.",
+              "If you ask for the weather: which town you picked, or that you want it for where you are. This stays in your browser and is removed when you sign out. Bella does not store where you are.",
               "When you signed in and with which browser. Your internet address is kept only as a scrambled code, not as the address itself.",
               "Which version of this notice you agreed to, and when.",
             ]}
@@ -88,6 +89,15 @@ export default function LegalPage() {
             Bella remembers about you, the name you want to be called, the language you
             picked and your local time. Your date of birth, gender, mobile number and
             email address are not sent with it.
+          </p>
+          <p className="mt-3">
+            If you ask for the weather, Bella sends the place to Open-Meteo, which has the
+            forecast. If that place is where you are, she also sends it to OpenStreetMap
+            to learn what it is called. Your position is rounded to about a kilometre
+            first, and neither service is told who is asking. Bella keeps their answers
+            for a while, the weather for 15 minutes and the names of places for a week,
+            without a link to you. The name of a town you search for goes to Open-Meteo
+            too.
           </p>
           <p className="mt-3">
             Feedback goes to Savio by email, with your name, your Bella ID and your email

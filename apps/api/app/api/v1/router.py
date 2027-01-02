@@ -14,6 +14,7 @@ from app.modules.me.router import router as me_router
 from app.modules.memories.router import router as memories_router
 from app.modules.threads.router import router as threads_router
 from app.modules.threads.router import search_router
+from app.modules.tools.router import router as tools_router
 
 api_router = APIRouter()
 
@@ -31,7 +32,7 @@ api_router.include_router(memories_router, prefix="/memories", tags=["memory"])
 # Phase 5 — files, voice, tools
 # api_router.include_router(files.router, prefix="/files", tags=["files"])
 # api_router.include_router(voice.router, prefix="/voice", tags=["voice"])
-# api_router.include_router(tools.router, prefix="/tools", tags=["tools"])
+api_router.include_router(tools_router, prefix="/tools", tags=["tools"])
 
 # Phase 6 — feedback
 api_router.include_router(feedback_router, prefix="/feedback", tags=["feedback"])

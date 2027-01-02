@@ -199,6 +199,8 @@ def configure_logging(settings: Settings) -> None:
         logging.getLogger(noisy).propagate = True
 
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+    # It logs the whole address of every request, and the one for the weather has a place in it.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def get_logger(name: str | None = None) -> structlog.stdlib.BoundLogger:

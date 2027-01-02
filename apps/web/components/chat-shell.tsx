@@ -16,6 +16,7 @@ import { asPage, saveFile } from "@/lib/export";
 import { googleIdentity, type FirebaseSettings } from "@/lib/google";
 import { forgetTestIdentity, testIdentity, type Identity } from "@/lib/identity";
 import { LANGUAGES, type Language } from "@/lib/language";
+import { forgetPlace } from "@/lib/weather";
 import { AccountMenu } from "@/components/account-menu";
 import { Gate, type Registration } from "@/components/gate";
 import { Composer } from "@/components/composer";
@@ -135,6 +136,7 @@ function Shell({
   const forgetSession = useCallback(
     (accountErased = false) => {
       localStorage.removeItem(SESSION_KEY);
+      forgetPlace();
       onSignedOut(accountErased);
     },
     [onSignedOut],
@@ -601,6 +603,7 @@ function Shell({
       {/* Behind the open drawer, so neither a key nor a screen reader should reach it. */}
       <main className="flex flex-1 flex-col" inert={menuOpen}>
         <Topbar
+          token={session.token}
           user={session.user}
           title={thread?.title ?? "New conversation"}
           sidebarHidden={sidebarHidden}

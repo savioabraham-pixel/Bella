@@ -1521,6 +1521,144 @@
         }
       }
     },
+    "/v1/tools/weather": {
+      "post": {
+        "tags": [
+          "tools"
+        ],
+        "summary": "The weather, now and this week",
+        "operationId": "read_weather_v1_tools_weather_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Spot"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BellaAccessToken": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/geocode": {
+      "post": {
+        "tags": [
+          "tools"
+        ],
+        "summary": "What a place is called",
+        "operationId": "name_place_v1_tools_geocode_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Spot"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceName"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BellaAccessToken": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/places": {
+      "post": {
+        "tags": [
+          "tools"
+        ],
+        "summary": "Places with this name",
+        "operationId": "find_places_v1_tools_places_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceSearch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BellaAccessToken": []
+          }
+        ]
+      }
+    },
     "/v1/feedback": {
       "post": {
         "tags": [
@@ -1701,6 +1839,99 @@
         ],
         "title": "ConsentResponse"
       },
+      "Day": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "rain_chance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain Chance"
+          },
+          "sunrise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sunrise"
+          },
+          "sunset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sunset"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/Hour"
+            },
+            "type": "array",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "high",
+          "low",
+          "code",
+          "rain_chance",
+          "sunrise",
+          "sunset",
+          "hours"
+        ],
+        "title": "Day"
+      },
       "DependencyStatus": {
         "properties": {
           "healthy": {
@@ -1822,6 +2053,61 @@
           "uptime_seconds"
         ],
         "title": "HealthResponse"
+      },
+      "Hour": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "is_day": {
+            "type": "boolean",
+            "title": "Is Day"
+          },
+          "rain_chance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain Chance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "temperature",
+          "code",
+          "is_day",
+          "rain_chance"
+        ],
+        "title": "Hour",
+        "description": "`code` is a WMO weather code. Times are the clock of the place itself, without a zone."
       },
       "MemoryListResponse": {
         "properties": {
@@ -2099,6 +2385,84 @@
           "created_at"
         ],
         "title": "MessageResponse"
+      },
+      "Place": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "region",
+          "latitude",
+          "longitude"
+        ],
+        "title": "Place"
+      },
+      "PlaceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PlaceList"
+      },
+      "PlaceName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "region"
+        ],
+        "title": "PlaceName"
+      },
+      "PlaceSearch": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Query"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "PlaceSearch"
       },
       "PreferencesResponse": {
         "properties": {
@@ -3152,6 +3516,30 @@
         "title": "SessionSummary",
         "description": "One active session, for the \"where am I signed in?\" screen."
       },
+      "Spot": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "Spot",
+        "description": "A point on the map, rounded to about a kilometre before it goes anywhere else."
+      },
       "SummaryResponse": {
         "properties": {
           "summary": {
@@ -3369,6 +3757,86 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeatherResponse": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "temperature": {
+            "type": "number",
+            "title": "Temperature"
+          },
+          "feels_like": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feels Like"
+          },
+          "humidity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity"
+          },
+          "wind_speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Speed"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "is_day": {
+            "type": "boolean",
+            "title": "Is Day"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "temperature",
+          "feels_like",
+          "humidity",
+          "wind_speed",
+          "code",
+          "is_day",
+          "days"
+        ],
+        "title": "WeatherResponse",
+        "description": "Degrees Celsius and kilometres an hour."
       }
     },
     "securitySchemes": {

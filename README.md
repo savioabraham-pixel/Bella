@@ -96,6 +96,8 @@ The third line removes the installed packages, because old ones would hide the n
 
 You can hold several conversations, and rename, delete, search or summarise them. Replies appear word by word. You can stop one or try the newest again, and a dropped connection picks up where it left off. Bella names each conversation herself and condenses the older part of a long one. She also remembers what matters about you from one conversation to the next. The button with the globe, under her newest reply, sets the language she answers in: English, Bengali, Hindi, Marathi, or whichever you write in. The test model ignores it. Each person has a daily limit on model use.
 
+A cell in the top bar turns between the weather, your location and the date, with its arrows or a swipe. Tap the weather for the coming week, hour by hour. It works for where you are or for any town you search for. The forecast comes from [Open-Meteo](https://open-meteo.com/) and needs no key. Bella doesn't know it when you ask her in a conversation yet.
+
 My Account, at the top right, has:
 
 - My Profile, where you can correct your name, gender and date of birth

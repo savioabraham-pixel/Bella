@@ -117,6 +117,47 @@ export interface Consent {
   granted_at: string;
 }
 
+export interface Spot {
+  latitude: number;
+  longitude: number;
+}
+
+export interface PlaceName {
+  name: string;
+  /** What tells it apart from others of that name: "England, United Kingdom". */
+  region: string;
+}
+
+export type Place = Spot & PlaceName;
+
+/** In degrees Celsius and km/h. Times are the clock of the place, without a zone. */
+export interface Weather {
+  time: string;
+  temperature: number;
+  feels_like: number | null;
+  humidity: number | null;
+  wind_speed: number | null;
+  /** See `skyOf`. */
+  code: number | null;
+  is_day: boolean;
+  days: {
+    date: string;
+    high: number | null;
+    low: number | null;
+    code: number | null;
+    rain_chance: number | null;
+    sunrise: string | null;
+    sunset: string | null;
+    hours: {
+      time: string;
+      temperature: number | null;
+      code: number | null;
+      is_day: boolean;
+      rain_chance: number | null;
+    }[];
+  }[];
+}
+
 export interface Accepted {
   message_id: string;
   assistant_message_id: string;
@@ -416,6 +457,27 @@ export const api = {
         version: LEGAL_VERSION,
         granted: on,
       }),
+    });
+  },
+
+  weather(token: string, { latitude, longitude }: Spot): Promise<Weather> {
+    return request("/tools/weather", token, {
+      method: "POST",
+      body: JSON.stringify({ latitude, longitude }),
+    });
+  },
+
+  namePlace(token: string, { latitude, longitude }: Spot): Promise<PlaceName> {
+    return request("/tools/geocode", token, {
+      method: "POST",
+      body: JSON.stringify({ latitude, longitude }),
+    });
+  },
+
+  findPlaces(token: string, query: string): Promise<{ items: Place[] }> {
+    return request("/tools/places", token, {
+      method: "POST",
+      body: JSON.stringify({ query }),
     });
   },
 

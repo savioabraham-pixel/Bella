@@ -197,8 +197,12 @@ Called by the model, not the client, but exposed for the converter UI:
 | GET | `/tools/fx?from=&to=&amount=` | Server-cached rates (5-min TTL) with a provider fallback |
 | GET | `/tools/timezone?from=&to=&time=` | IANA-correct, DST-aware |
 | GET | `/tools/units?…` | |
-| GET | `/tools/geocode?lat=&lon=` | Server-side reverse geocode with a compliant User-Agent |
+| POST | `/tools/weather` | Built. `{latitude, longitude}` → now and seven days, hour by hour, from Open-Meteo; kept for 15 minutes |
+| POST | `/tools/geocode` | Built. `{latitude, longitude}` → what the place is called, from OpenStreetMap; kept for a week |
+| POST | `/tools/places` | Built. `{query}` → places with that name, from Open-Meteo; kept for a week |
 | GET | `/tools/gifs?q=` | Proxied, key server-side |
+
+The built ones are POST because an address with a place in it would end up in access logs.
 
 ## Privacy
 

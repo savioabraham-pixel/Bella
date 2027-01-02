@@ -171,7 +171,7 @@ like Bella, so the original came back: the opening screen, the white sidebar, th
 cells, the navy and gold bubbles and the large message box. Text is larger than in the old app, and
 colours have to pass the contrast test.
 *Cost:* the top bar takes more room than a plain title would.
-*Still missing:* place, weather, the converter, the Workshop, attachments, emoji, recording and
+*Still missing:* the converter, the Workshop, attachments, emoji, recording and
 voice. Each returns together with the feature behind it.
 
 ---
@@ -186,6 +186,23 @@ everything there is.
 *Cost:* one more model call per message, and no record of what a memory used to say. Whether a fact
 is private is still the model's judgement.
 *Reconsider if:* somebody needs more than 100, or the extra calls show up in the bill.
+
+---
+
+**ADR-019 — The weather comes from Open-Meteo, through the API**
+
+The old app gets current conditions from OpenWeather, which needs a key, and hours and days from
+Open-Meteo, which does not. The new one uses Open-Meteo for everything, so it works on any computer
+without an account. OpenStreetMap's Nominatim names the place. The API asks both, so neither learns
+who is asking, and one answer serves everybody in the same place. Positions are rounded to about a
+kilometre in the browser. They are not stored with the account.
+*Cost:* Open-Meteo does not report haze, so a day the old app calls hazy can show as clear. Its
+[free service](https://open-meteo.com/en/terms) allows no commercial use and fewer than 10,000
+requests a day. [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) allows one
+request a second for the whole app, and no suggestions while somebody types. Both must be credited
+where their data is shown.
+*Reconsider if:* Bella starts to charge or show adverts, which needs a paid Open-Meteo plan, or has
+so many users that place names need another source.
 
 ---
 

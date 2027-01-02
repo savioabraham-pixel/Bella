@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import type { AuthenticatedUser } from "@/lib/client";
 import { applyTheme, isDark, watchTheme } from "@/lib/theme";
 import { thoughtFor } from "@/lib/thoughts";
+import { Glance } from "@/components/glance";
 import { Icon } from "@/components/icon";
 
 const cell =
@@ -12,6 +13,7 @@ const cell =
 
 /** Who, when and a thought for the day, as on the old page. */
 export function Topbar({
+  token,
   user,
   title,
   sidebarHidden,
@@ -22,6 +24,7 @@ export function Topbar({
   onSummarise,
   children,
 }: {
+  token: string;
   user: AuthenticatedUser;
   /** The open conversation. The list shows it, so here it is for screen readers. */
   title: string;
@@ -42,6 +45,16 @@ export function Topbar({
 
   const dark = useSyncExternalStore(watchTheme, isDark);
   const switchTheme = `Switch to the ${dark ? "light" : "dark"} theme`;
+
+  const you = (
+    <>
+      <p className="truncate text-sm font-semibold">
+        <span className="max-[27rem]:hidden">Welcome </span>
+        {user.preferred_name ?? "back"}
+      </p>
+      <p className="truncate text-xs text-ink-2">{user.display_id}</p>
+    </>
+  );
 
   return (
     <header className="flex h-15 shrink-0 items-center border-b border-line bg-panel md:h-17">
@@ -67,30 +80,11 @@ export function Topbar({
         </button>
       )}
 
-      <div className={`${cell} max-md:flex-1 max-md:border-0 max-md:text-start md:w-44`}>
-        <p className="truncate text-sm font-semibold">
-          <span className="max-[27rem]:hidden">Welcome </span>
-          {user.preferred_name ?? "back"}
-        </p>
-        <p className="truncate text-xs text-ink-2">{user.display_id}</p>
-      </div>
+      <div className={`${cell} flex-1 max-md:hidden lg:w-44 lg:flex-none`}>{you}</div>
 
-      <div className={`${cell} w-32 shrink-0 lg:w-40 max-md:hidden [&_svg]:size-3.5`}>
-        <p className="flex items-center justify-center gap-1.5 text-sm font-semibold">
-          <Icon name="calendar" />
-          {now.toLocaleDateString("en-GB", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-          })}
-        </p>
-        <p className="flex items-center justify-center gap-1.5 text-xs text-ink-2">
-          <Icon name="clock" />
-          {now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-        </p>
-      </div>
+      <Glance token={token} now={now} you={you} />
 
-      <div className={`${cell} flex-1 max-lg:invisible max-lg:px-0 max-md:hidden`}>
+      <div className={`${cell} flex-1 max-lg:hidden`}>
         <p className="truncate text-sm font-semibold">Bella&apos;s Food For Thought</p>
         <p className="truncate text-xs text-ink-2">“{thoughtFor(now)}”</p>
       </div>

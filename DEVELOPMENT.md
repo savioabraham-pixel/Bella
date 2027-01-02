@@ -313,8 +313,8 @@ comma-separated value works in compose files; a JSON array is still accepted.
 
 Sessions, profiles, relationships, conversations with streamed replies, search, memory and feedback
 are built. The web app covers registration, chat, search, My Profile, My Memory, the reply language
-and feedback; relationships and the other preferences are API-only so far. Files, voice and tools
-have database tables but no endpoints.
+and feedback; relationships and the other preferences are API-only so far. Files and voice
+have database tables but no endpoints. Of the tools, the weather and place names are built.
 `app/api/v1/router.py` shows what is mounted and what comes in which phase.
 
 Nothing is deployed yet, and there is no Terraform or staging.
