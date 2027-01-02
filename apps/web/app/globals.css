@@ -74,6 +74,13 @@
   --color-gold: #d4af37;
   --color-gold-pale: #f5e6c8;
 
+  /* From good air to very poor air. Only for the dot, which always has the word next to it. */
+  --color-air-1: #2e9b5b;
+  --color-air-2: #8fbf3f;
+  --color-air-3: #e0a526;
+  --color-air-4: #e2703a;
+  --color-air-5: #c64040;
+
   --animate-glow: glow 2s ease-in-out infinite;
   @keyframes glow {
     50% {

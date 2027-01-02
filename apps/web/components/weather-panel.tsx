@@ -2,8 +2,8 @@
 
 import { useRef, useState, type FormEvent } from "react";
 
-import { api, type Place, type Weather } from "@/lib/client";
-import { clockOf, dayOf, degrees, skyOf, type Whereabouts } from "@/lib/weather";
+import { api, type Air, type Place, type Weather } from "@/lib/client";
+import { airOf, clockOf, dayOf, degrees, skyOf, type Whereabouts } from "@/lib/weather";
 import type { Report } from "@/components/glance";
 import { Icon } from "@/components/icon";
 import { Modal } from "@/components/modal";
@@ -49,6 +49,23 @@ function Now({ weather }: { weather: Weather }) {
         ))}
       </dl>
     </>
+  );
+}
+
+const DOTS = ["", "bg-air-1", "bg-air-2", "bg-air-3", "bg-air-4", "bg-air-5"];
+
+function AirQuality({ air }: { air: Air }) {
+  const { level, words, advice, limit } = airOf(air);
+  return (
+    <div className="mt-2 flex items-center gap-3 rounded-lg border border-line px-3 py-2">
+      <span aria-hidden className={`size-3 shrink-0 rounded-full ${DOTS[level]}`} />
+      <div>
+        <p className="font-medium">Air quality: {words}</p>
+        <p className="text-xs text-ink-2">
+          {advice} Particles over the last 24 hours: {limit}.
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -184,7 +201,7 @@ const credit = "underline underline-offset-2";
 
 export function WeatherPanel({
   token,
-  report: { place, name, weather, problem },
+  report: { place, name, weather, air, problem },
   onChoose,
   onClose,
 }: {
@@ -232,6 +249,7 @@ export function WeatherPanel({
       )}
 
       {weather && <Now weather={weather} />}
+      {weather && air && <AirQuality air={air} />}
       {weather && <Week weather={weather} />}
 
       <PlacePicker
@@ -261,7 +279,7 @@ export function WeatherPanel({
         >
           Open-Meteo
         </a>{" "}
-        and GeoNames, place names ©{" "}
+        and GeoNames, air quality by Copernicus (CAMS), place names ©{" "}
         <a
           className={credit}
           href="https://www.openstreetmap.org/copyright"

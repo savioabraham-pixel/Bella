@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  airOf,
   clockOf,
   dayOf,
   degrees,
@@ -40,6 +41,31 @@ it.each([
   [null, "–"],
 ])("writes %s as %s", (celsius, text) => {
   expect(degrees(celsius)).toBe(text);
+});
+
+describe("the air", () => {
+  it.each([
+    [9.9, 19.9, "good"],
+    [10, 0, "fair"],
+    [0, 20, "fair"],
+    [25, 0, "moderate"],
+    [0, 100, "poor"],
+    [74.9, 199.9, "poor"],
+    [75, 0, "very poor"],
+    // Dust from the desert: the worse of the two decides.
+    [5, 250, "very poor"],
+  ])("with %i and %i is %s", (pm2_5, pm10, words) => {
+    expect(airOf({ pm2_5, pm10 }).words).toBe(words);
+  });
+
+  it.each([
+    [15, 45, "within the WHO guideline"],
+    [16, 0, "a little over the WHO guideline"],
+    [0, 90, "2 times the WHO guideline"],
+    [101, 103, "7 times the WHO guideline"],
+  ])("with %i and %i is %s", (pm2_5, pm10, limit) => {
+    expect(airOf({ pm2_5, pm10 }).limit).toBe(limit);
+  });
 });
 
 describe("times of the place", () => {

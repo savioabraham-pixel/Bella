@@ -9,7 +9,7 @@ import {
   type TouchEvent,
 } from "react";
 
-import { api, type PlaceName, type Weather } from "@/lib/client";
+import { api, type Air, type PlaceName, type Weather } from "@/lib/client";
 import {
   degrees,
   keepPlace,
@@ -44,6 +44,7 @@ export interface Report {
   place: Whereabouts | null;
   name?: PlaceName;
   weather?: Weather;
+  air?: Air;
   problem?: string;
 }
 
@@ -65,12 +66,16 @@ function useWeather(token: string, now: Date) {
       try {
         const spot = place === "here" ? await whereAmI() : place;
         if (place !== "here") add({ name: place });
-        // The name can take longer, or not come at all. The weather does not wait for it.
+        // The name and the air can take longer, or not come at all. The weather does not wait.
         else
           api.namePlace(token, spot).then(
             (name) => add({ name }),
             () => add({ name: { name: "Your location", region: "" } }),
           );
+        api.air(token, spot).then(
+          (air) => add({ air }),
+          () => add({ air: undefined }),
+        );
         add({ weather: await api.weather(token, spot), problem: undefined });
       } catch (caught) {
         add({

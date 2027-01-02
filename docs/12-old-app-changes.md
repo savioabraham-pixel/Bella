@@ -49,9 +49,9 @@ explain why the security check failed and told people their code was never reque
   Bella shows a card to approve, edit or ignore before she changes anything, and asks once before
   she may use each kind of action.
 - **Notifications** when Bella is closed, birthday wishes, and a weather watch.
-- **Weather and places:** the top bar has the weather, with an hourly and weekly forecast, and the
-  location. Still missing: radar, air quality, Fahrenheit, finding places, and Bella using the
-  weather in her answers.
+- **Weather and places:** the top bar has the weather, with air quality and an hourly and weekly
+  forecast, and the location. Still missing: official warnings of severe weather, radar, Fahrenheit,
+  finding places, and Bella using the weather in her answers.
 - **Files she makes:** Word, PDF, Excel and PowerPoint, and charts drawn from numbers in the chat.
 - **Shopping answers** as cards with price, shop and link.
 - **The Workshop's 49 tools:** translation, writing help, study, documents, PDF, data, charts, money,

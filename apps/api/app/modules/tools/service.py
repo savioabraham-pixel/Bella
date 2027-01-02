@@ -1,4 +1,4 @@
-"""The weather and the names of places, from Open-Meteo and OpenStreetMap.
+"""The weather, the air and the names of places, from Open-Meteo and OpenStreetMap.
 
 Asked for by the server, so that the services see neither the person's browser nor who is
 asking, and one answer does for everybody in the same place. Nothing is stored with the account.
@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 from collections.abc import Callable
+from statistics import fmean
 from typing import Any
 
 import httpx
@@ -23,12 +24,21 @@ from app.core.config import Settings
 from app.core.errors import NotFoundError, ProviderError
 from app.core.logging import get_logger
 from app.core.redis import get_redis
-from app.modules.tools.schemas import Day, Hour, Place, PlaceName, Spot, WeatherResponse
+from app.modules.tools.schemas import (
+    AirResponse,
+    Day,
+    Hour,
+    Place,
+    PlaceName,
+    Spot,
+    WeatherResponse,
+)
 
 logger = get_logger(__name__)
 
 # Fixed addresses: nothing a person types can choose where a request goes.
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
+AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 SEARCH_URL = "https://geocoding-api.open-meteo.com/v1/search"
 NAME_URL = "https://nominatim.openstreetmap.org/reverse"
 
@@ -148,6 +158,33 @@ def _weather(answer: dict[str, Any]) -> WeatherResponse:
             for row in _rows(answer["daily"])
         ],
     )
+
+
+async def read_air(settings: Settings, spot: Spot) -> AirResponse:
+    """Particles only. Open-Meteo has an index of its own that counts ozone too, but the worldwide
+    model puts so much of that over Indian cities that it would cry wolf.
+    """
+    return await _ask(
+        settings,
+        AIR_URL,
+        {
+            "latitude": _round(spot.latitude),
+            "longitude": _round(spot.longitude),
+            "hourly": "pm2_5,pm10",
+            "past_hours": 24,
+            "forecast_hours": 1,
+        },
+        _air,
+        WEATHER_SECONDS,
+    )
+
+
+def _air(answer: dict[str, Any]) -> AirResponse:
+    def average(name: str) -> float:
+        # Without a single reading this fails, and that is an answer which cannot be read.
+        return round(fmean(value for value in answer["hourly"][name] if value is not None), 1)
+
+    return AirResponse(pm2_5=average("pm2_5"), pm10=average("pm10"))
 
 
 async def name_place(settings: Settings, spot: Spot) -> PlaceName:

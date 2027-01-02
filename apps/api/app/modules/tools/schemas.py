@@ -58,6 +58,13 @@ class Day(BaseModel):
     hours: list[Hour]
 
 
+class AirResponse(BaseModel):
+    """Micrograms in a cubic metre of air, on average over the last 24 hours."""
+
+    pm2_5: float
+    pm10: float
+
+
 class WeatherResponse(BaseModel):
     """Degrees Celsius and kilometres an hour."""
 

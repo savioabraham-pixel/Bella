@@ -198,6 +198,7 @@ Called by the model, not the client, but exposed for the converter UI:
 | GET | `/tools/timezone?from=&to=&time=` | IANA-correct, DST-aware |
 | GET | `/tools/units?…` | |
 | POST | `/tools/weather` | Built. `{latitude, longitude}` → now and seven days, hour by hour, from Open-Meteo; kept for 15 minutes |
+| POST | `/tools/air` | Built. `{latitude, longitude}` → PM2.5 and PM10 over the last 24 hours, from Open-Meteo; kept for 15 minutes |
 | POST | `/tools/geocode` | Built. `{latitude, longitude}` → what the place is called, from OpenStreetMap; kept for a week |
 | POST | `/tools/places` | Built. `{query}` → places with that name, from Open-Meteo; kept for a week |
 | GET | `/tools/gifs?q=` | Proxied, key server-side |

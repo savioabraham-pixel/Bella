@@ -189,18 +189,23 @@ is private is still the model's judgement.
 
 ---
 
-**ADR-019 — The weather comes from Open-Meteo, through the API**
+**ADR-019 — Weather and air quality come from Open-Meteo, through the API**
 
 The old app gets current conditions from OpenWeather, which needs a key, and hours and days from
 Open-Meteo, which does not. The new one uses Open-Meteo for everything, so it works on any computer
 without an account. OpenStreetMap's Nominatim names the place. The API asks both, so neither learns
 who is asking, and one answer serves everybody in the same place. Positions are rounded to about a
 kilometre in the browser. They are not stored with the account.
-*Cost:* Open-Meteo does not report haze, so a day the old app calls hazy can show as clear. Its
+Air quality is judged by particles alone, PM2.5 and PM10, on the five levels the old app uses.
+Open-Meteo's own index counts ozone too. In December 2026 that made it two or more levels worse
+than the particles in a third of Mumbai's daytime hours, with peaks that are hard to believe.
+*Cost:* Open-Meteo does not report haze, so a day the old app calls hazy can show as clear. For air
+in India it has only the worldwide Copernicus model, whose squares are about 45 km wide, and a day
+with high ozone and few particles looks better than it is. Its
 [free service](https://open-meteo.com/en/terms) allows no commercial use and fewer than 10,000
 requests a day. [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) allows one
 request a second for the whole app, and no suggestions while somebody types. Both must be credited
-where their data is shown.
+where their data is shown, and so must Copernicus.
 *Reconsider if:* Bella starts to charge or show adverts, which needs a paid Open-Meteo plan, or has
 so many users that place names need another source.
 

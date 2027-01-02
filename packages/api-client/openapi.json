@@ -1567,6 +1567,52 @@
         ]
       }
     },
+    "/v1/tools/air": {
+      "post": {
+        "tags": [
+          "tools"
+        ],
+        "summary": "Particles in the air",
+        "operationId": "read_air_v1_tools_air_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Spot"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AirResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BellaAccessToken": []
+          }
+        ]
+      }
+    },
     "/v1/tools/geocode": {
       "post": {
         "tags": [
@@ -1708,6 +1754,25 @@
   },
   "components": {
     "schemas": {
+      "AirResponse": {
+        "properties": {
+          "pm2_5": {
+            "type": "number",
+            "title": "Pm2 5"
+          },
+          "pm10": {
+            "type": "number",
+            "title": "Pm10"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pm2_5",
+          "pm10"
+        ],
+        "title": "AirResponse",
+        "description": "Micrograms in a cubic metre of air, on average over the last 24 hours."
+      },
       "AuthenticatedUser": {
         "properties": {
           "id": {

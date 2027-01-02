@@ -20,6 +20,7 @@ from tests.test_me import token_for
 pytestmark = [pytest.mark.integration]
 
 WEATHER_URL = "/v1/tools/weather"
+AIR_URL = "/v1/tools/air"
 NAME_URL = "/v1/tools/geocode"
 SEARCH_URL = "/v1/tools/places"
 
@@ -85,7 +86,7 @@ async def headers(app_client: AsyncClient, clean_db: None, outside: Outside) -> 
     return bearer(await token_for(app_client, "fb_tools"))
 
 
-@pytest.mark.parametrize("url", [WEATHER_URL, NAME_URL, SEARCH_URL])
+@pytest.mark.parametrize("url", [WEATHER_URL, AIR_URL, NAME_URL, SEARCH_URL])
 async def test_only_for_people_who_are_signed_in(
     app_client: AsyncClient, outside: Outside, url: str
 ) -> None:
@@ -131,6 +132,27 @@ async def test_the_weather_now_and_by_day(
     assert (days[0]["sunrise"], days[0]["sunset"]) == ("2027-01-02T06:17", "2027-01-02T17:04")
     # A day on which the sun does not rise.
     assert (days[1]["sunrise"], days[1]["sunset"]) == (None, None)
+
+
+async def test_the_air_over_the_last_day(
+    app_client: AsyncClient, outside: Outside, headers: dict[str, str]
+) -> None:
+    outside.answer = {"hourly": {"pm2_5": [100.0, None, 81.5], "pm10": [103.0, 110.0, 120.0]}}
+
+    response = await app_client.post(AIR_URL, headers=headers, json=HERE)
+
+    assert response.json() == {"pm2_5": 90.8, "pm10": 111.0}
+    assert outside.asked[0].url.params["latitude"] == "22.57"
+
+
+async def test_air_nobody_measured_is_not_clean_air(
+    app_client: AsyncClient, outside: Outside, headers: dict[str, str]
+) -> None:
+    outside.answer = {"hourly": {"pm2_5": [None], "pm10": [None]}}
+
+    response = await app_client.post(AIR_URL, headers=headers, json=HERE)
+
+    assert response.status_code == 502
 
 
 async def test_neither_the_exact_place_nor_the_person_leaves_bella(

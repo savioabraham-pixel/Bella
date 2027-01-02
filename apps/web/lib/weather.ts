@@ -1,4 +1,4 @@
-import type { Place, Spot } from "@/lib/client";
+import type { Air, Place, Spot } from "@/lib/client";
 
 /** Weather codes of the WMO, in the words a person would use, and the picture to go with them. */
 const SKIES: Record<number, { words: string; icon: string }> = {
@@ -41,6 +41,50 @@ export function skyOf(code: number | null) {
 export const degrees = (celsius: number | null) =>
   // `|| 0` because a little under zero would round to "-0".
   celsius === null ? "–" : `${Math.round(celsius) || 0}°`;
+
+/** OpenWeather's five levels, from which amount of PM2.5 and PM10 on. Advice as in the old app. */
+const AIR_LEVELS = [
+  {
+    pm2_5: 75,
+    pm10: 200,
+    level: 5,
+    words: "very poor",
+    advice: "Best not to be out for long.",
+  },
+  {
+    pm2_5: 50,
+    pm10: 100,
+    level: 4,
+    words: "poor",
+    advice: "Best to keep outdoor time short.",
+  },
+  {
+    pm2_5: 25,
+    pm10: 50,
+    level: 3,
+    words: "moderate",
+    advice: "Sensitive people may feel it.",
+  },
+  { pm2_5: 10, pm10: 20, level: 2, words: "fair", advice: "Fine for being outdoors." },
+  { pm2_5: 0, pm10: 0, level: 1, words: "good", advice: "Clean air." },
+] as const;
+
+/** What the World Health Organization recommends as the most in a day, since 2021. */
+const WHO = { pm2_5: 15, pm10: 45 };
+
+export function airOf({ pm2_5, pm10 }: Air) {
+  // The worse of the two decides. Amounts are never negative, so one level always fits.
+  const { level, words, advice } =
+    AIR_LEVELS.find((from) => pm2_5 >= from.pm2_5 || pm10 >= from.pm10) ?? AIR_LEVELS[4];
+  const times = Math.max(pm2_5 / WHO.pm2_5, pm10 / WHO.pm10);
+  const limit =
+    times <= 1
+      ? "within the WHO guideline"
+      : times < 1.5
+        ? "a little over the WHO guideline"
+        : `${Math.round(times)} times the WHO guideline`;
+  return { level, words, advice, limit };
+}
 
 /** "here" means wherever this device is. Only the wish is kept, not the position. */
 export type Whereabouts = Place | "here";

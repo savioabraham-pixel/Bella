@@ -158,6 +158,12 @@ export interface Weather {
   }[];
 }
 
+/** Micrograms of particles in a cubic metre, on average over the last 24 hours. */
+export interface Air {
+  pm2_5: number;
+  pm10: number;
+}
+
 export interface Accepted {
   message_id: string;
   assistant_message_id: string;
@@ -462,6 +468,13 @@ export const api = {
 
   weather(token: string, { latitude, longitude }: Spot): Promise<Weather> {
     return request("/tools/weather", token, {
+      method: "POST",
+      body: JSON.stringify({ latitude, longitude }),
+    });
+  },
+
+  air(token: string, { latitude, longitude }: Spot): Promise<Air> {
+    return request("/tools/air", token, {
       method: "POST",
       body: JSON.stringify({ latitude, longitude }),
     });
