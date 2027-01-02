@@ -119,9 +119,31 @@ Bella's own project already allows `localhost`. Its values are in the old page:
 git show origin/main:index.html | grep -A 4 "const FIREBASE_CONFIG"
 ```
 
-With real sign-in, the API accepts only Gmail addresses, which is the owner's rule. The form leaves
-out the mobile number, because nothing sends a code yet. Your test accounts stay in the database, and
-you can use them again after setting `AUTH_PROVIDER=mock`.
+With real sign-in, the API accepts only Gmail addresses, which is the owner's rule. Your test
+accounts stay in the database, and you can use them again after setting `AUTH_PROVIDER=mock`.
+
+### Codes by text message
+
+With real sign-in, the last step of signing up texts a code to the person's mobile number, through
+the same Firebase project. Later sign-ins don't ask for a code. The API creates no account without a
+number that Firebase has confirmed (`phone_required`), and a number belongs to one account only
+(`phone_taken`).
+
+The project needs three things in the Firebase console:
+
+- **Phone** switched on as a sign-in method
+- the Blaze plan, because Google charges for the messages
+- every country in the sign-up form allowed under **Authentication → Settings → SMS region policy**
+
+Google's documentation says that it doesn't allow `localhost` for these codes. To try the step on your
+own computer, add a made-up number with a code of your choice under **Authentication → Sign-in method
+→ Phone → Phone numbers for testing**, for example +1 650-555-3434. No message is sent to it, and
+nothing is billed.
+
+Some numbers that were used in the old app have a Firebase user of their own, without an email
+address. Signing up with such a number ends with "This mobile number already belongs to another Bella
+account". Deleting that user in the console frees the number, but the live app uses the same list of
+users, so ask the owner first.
 
 ---
 

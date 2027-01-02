@@ -63,7 +63,7 @@ Open http://localhost:3000.
 2. Fill in the form. Invented details are fine, but the phone number needs the right number of digits.
 3. Enter the code `123456`.
 
-To use your own Google account instead, [switch on real sign-in](DEVELOPMENT.md#use-real-google-sign-in).
+To use your own Google account instead, [switch on real sign-in](DEVELOPMENT.md#use-real-google-sign-in). Bella then checks your mobile number with [a code by text message](DEVELOPMENT.md#codes-by-text-message).
 
 Bella will repeat your messages back to you. The replies come from a built-in test model, so you need no API key and nothing is billed. To get real answers, [connect Gemini](DEVELOPMENT.md#use-the-real-model).
 
@@ -107,7 +107,6 @@ The API can also store the people in your life and a few more preferences, but t
 
 Still to come:
 
-- checking a mobile number with a text message
 - reading documents
 - voice
 - the converter and other tools

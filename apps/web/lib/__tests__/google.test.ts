@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { googleIdentity } from "@/lib/google";
 
@@ -9,6 +9,16 @@ const sdk = vi.hoisted(() => ({
   setCustomParameters: vi.fn(),
   signInWithPopup: vi.fn(),
   getAdditionalUserInfo: vi.fn(),
+  RecaptchaVerifier: vi.fn(),
+  PhoneAuthProvider: class {
+    static credential(sent: string, code: string): object {
+      return { sent, code };
+    }
+    verifyPhoneNumber = sdk.verifyPhoneNumber;
+  },
+  verifyPhoneNumber: vi.fn(),
+  updatePhoneNumber: vi.fn(),
+  reauthenticateWithCredential: vi.fn(),
   initializeAuth: vi.fn(),
   inMemoryPersistence: {},
   browserPopupRedirectResolver: {},
@@ -20,7 +30,20 @@ const settings = { apiKey: "k", authDomain: "d", projectId: "p" };
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  sdk.signInWithPopup.mockReset();
+  vi.stubGlobal("document", { createElement: () => ({}), body: { append: vi.fn() } });
+  for (const call of [
+    sdk.signInWithPopup,
+    sdk.RecaptchaVerifier,
+    sdk.verifyPhoneNumber,
+    sdk.updatePhoneNumber,
+    sdk.reauthenticateWithCredential,
+  ]) {
+    call.mockReset();
+  }
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 it("asks which account, and takes the name from Google", async () => {
@@ -51,4 +74,84 @@ it.each([
   sdk.signInWithPopup.mockRejectedValue({ code });
 
   await expect(googleIdentity(settings)).rejects.toThrow(message);
+});
+
+describe("the code for the mobile number", () => {
+  const PHONE = "+15550100";
+
+  async function person(phoneNumber: string | null = null) {
+    const user = { email: "asha@gmail.com", phoneNumber, getIdToken: vi.fn() };
+    sdk.signInWithPopup.mockResolvedValue({ user });
+    const identity = await googleIdentity(settings);
+    if (!identity) throw new Error("nobody signed in");
+    return { user, identity };
+  }
+
+  it("adds the number to the Google account, and asks for a token that has it", async () => {
+    const { user, identity } = await person();
+    sdk.verifyPhoneNumber.mockResolvedValue("sent-1");
+
+    const confirm = await identity.sendCode(PHONE);
+    await confirm("246810");
+
+    expect(sdk.verifyPhoneNumber).toHaveBeenCalledWith(PHONE, expect.anything());
+    const proof = { sent: "sent-1", code: "246810" };
+    expect(sdk.updatePhoneNumber).toHaveBeenCalledWith(user, proof);
+    expect(user.getIdToken).toHaveBeenCalledWith(true);
+  });
+
+  it("checks a number again that the Google account already has", async () => {
+    const { user, identity } = await person(PHONE);
+    sdk.verifyPhoneNumber.mockResolvedValue("sent-1");
+
+    await (
+      await identity.sendCode(PHONE)
+    )("246810");
+
+    expect(sdk.reauthenticateWithCredential).toHaveBeenCalledWith(user, {
+      sent: "sent-1",
+      code: "246810",
+    });
+    expect(sdk.updatePhoneNumber).not.toHaveBeenCalled();
+  });
+
+  it("tries once more by itself, with a new security check, when Google is out of reach", async () => {
+    vi.useFakeTimers();
+    const { identity } = await person();
+    sdk.verifyPhoneNumber
+      .mockRejectedValueOnce({ code: "auth/network-request-failed" })
+      .mockResolvedValueOnce("sent-2");
+
+    const sending = identity.sendCode(PHONE);
+    await vi.runAllTimersAsync();
+    await sending;
+
+    const elements = sdk.RecaptchaVerifier.mock.calls.map((call) => call[1]);
+    expect(elements).toHaveLength(2);
+    expect(elements[0]).not.toBe(elements[1]);
+  });
+
+  it("does not make too many attempts worse", async () => {
+    const { identity } = await person();
+    sdk.verifyPhoneNumber.mockRejectedValue({ code: "auth/too-many-requests" });
+
+    await expect(identity.sendCode(PHONE)).rejects.toThrow(/too many attempts/);
+    expect(sdk.verifyPhoneNumber).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["auth/invalid-verification-code", /code is not right/],
+    ["auth/code-expired", /too old/],
+    ["auth/credential-already-in-use", /another Bella account/],
+    ["auth/account-exists-with-different-credential", /another Bella account/],
+    ["auth/something-new", /could not be checked/],
+  ])("explains %s", async (code, message) => {
+    const { identity } = await person();
+    sdk.verifyPhoneNumber.mockResolvedValue("sent-1");
+    sdk.updatePhoneNumber.mockRejectedValue({ code });
+
+    const confirm = await identity.sendCode(PHONE);
+
+    await expect(confirm("000000")).rejects.toThrow(message);
+  });
 });

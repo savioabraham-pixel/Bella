@@ -4,9 +4,17 @@ export interface Identity {
   label: string;
   firstName: string;
   lastName: string;
+  /**
+   * Texts a code to this number. Resolves, once the message is on its way, to what checks the
+   * code. From then on the token has the number in it. Both fail with words for the person.
+   */
+  sendCode: (phone: string) => Promise<(code: string) => Promise<void>>;
   /** Asked for again each time, because one is only good for an hour. */
-  token: (phone?: string) => Promise<string>;
+  token: () => Promise<string>;
 }
+
+/** The test sign-in sends no message, so everybody gets the same code. */
+export const TEST_CODE = "123456";
 
 const TEST_UID_KEY = "bella.dev-uid";
 
@@ -23,11 +31,18 @@ export function testIdentity(): Identity {
     localStorage.setItem(TEST_UID_KEY, uid);
   }
   const person = uid;
+  let confirmed: string | undefined;
   return {
     label: `Test account: ${person}`,
     firstName: "",
     lastName: "",
-    token: async (phone) => testToken(person, phone),
+    sendCode: async (phone) => async (code) => {
+      if (code !== TEST_CODE) {
+        throw new Error(`That code is not right. The test code is ${TEST_CODE}.`);
+      }
+      confirmed = phone;
+    },
+    token: async () => testToken(person, confirmed),
   };
 }
 

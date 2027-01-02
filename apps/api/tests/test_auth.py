@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import uuid
+import zlib
 from typing import Any
 
 import jwt
@@ -34,11 +35,17 @@ LOGOUT_URL = "/v1/auth/logout"
 LOGOUT_ALL_URL = "/v1/auth/logout-all"
 
 
+def phone_of(uid: str) -> str:
+    """A made-up number, another one for everybody."""
+    return f"+1555{zlib.crc32(uid.encode()) % 10_000_000:07d}"
+
+
 def make_id_token(
     uid: str,
     *,
     email: str | None = None,
     name: str | None = None,
+    phone: str | None = "",
     expires_in: int = 3600,
 ) -> str:
     """An unsigned-in-practice ID token, shaped like Firebase's.
@@ -46,6 +53,9 @@ def make_id_token(
     The mock verifier reads the claims without checking the signature, so the key is
     arbitrary — what matters is that the payload has the same shape the real provider
     emits, so the layers above take an identical path.
+
+    Somebody has confirmed a number of their own unless `phone` says otherwise. None is a
+    person who has not entered the code yet.
     """
     now = dt.datetime.now(tz=dt.UTC)
     payload: dict[str, Any] = {
@@ -59,6 +69,8 @@ def make_id_token(
         payload["email_verified"] = True
     if name:
         payload["name"] = name
+    if phone is not None:
+        payload["phone_number"] = phone or phone_of(uid)
     return jwt.encode(payload, "not-the-signing-key", algorithm="HS256")
 
 
@@ -142,6 +154,61 @@ async def test_asking_for_an_account_does_not_create_one(
     known = await app_client.post(SESSION_URL, json=question)
     assert known.status_code == 200
     assert known.json()["user"]["id"] == created["user"]["id"]
+
+
+# ── the mobile number ─────────────────────────────────────────────────────────
+async def test_nobody_gets_an_account_without_a_confirmed_number(
+    app_client: AsyncClient, clean_db: None, admin_conn: AsyncConnection
+) -> None:
+    skipped = make_id_token("fb_skipped", email="skipped@example.test", phone=None)
+
+    response = await app_client.post(SESSION_URL, json={"id_token": skipped})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "phone_required"
+    assert (await admin_conn.execute(text("SELECT count(*) FROM users"))).scalar_one() == 0
+
+
+async def test_an_account_without_a_number_gets_in_once_it_has_one(
+    app_client: AsyncClient, clean_db: None, admin_conn: AsyncConnection
+) -> None:
+    account = (await sign_in(app_client, "fb_early")).json()["user"]["id"]
+    await admin_conn.execute(text("UPDATE users SET phone_e164 = NULL, phone_verified = false"))
+    await admin_conn.commit()
+
+    before = await app_client.post(
+        SESSION_URL, json={"id_token": make_id_token("fb_early", phone=None), "create": False}
+    )
+    assert before.status_code == 403
+    assert before.json()["error"]["code"] == "phone_required"
+
+    assert (await sign_in(app_client, "fb_early")).json()["user"]["id"] == account
+    row = (await admin_conn.execute(text("SELECT phone_e164, phone_verified FROM users"))).one()
+    assert tuple(row) == (phone_of("fb_early"), True)
+
+    # From then on Google alone is enough.
+    after = await app_client.post(
+        SESSION_URL, json={"id_token": make_id_token("fb_early", phone=None), "create": False}
+    )
+    assert after.status_code == 200
+
+
+async def test_a_number_belongs_to_one_account(
+    app_client: AsyncClient, clean_db: None, admin_conn: AsyncConnection
+) -> None:
+    await sign_in(app_client, "fb_first")
+    await sign_in(app_client, "fb_second")
+    taken = phone_of("fb_first")
+
+    for uid in ("fb_second", "fb_newcomer"):
+        response = await app_client.post(
+            SESSION_URL, json={"id_token": make_id_token(uid, phone=taken)}
+        )
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "phone_taken"
+
+    numbers = await admin_conn.execute(text("SELECT firebase_uid, phone_e164 FROM users"))
+    assert dict(numbers.tuples().all()) == {uid: phone_of(uid) for uid in ("fb_first", "fb_second")}
 
 
 async def test_second_sign_in_reuses_the_same_user(app_client: AsyncClient, clean_db: None) -> None:

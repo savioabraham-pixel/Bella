@@ -140,6 +140,11 @@ describe("coming back", () => {
 
   it.each([
     ["nobody knows them", json({ error: { code: "account_not_found" } }, 404), agreed],
+    [
+      "their number was never checked",
+      json({ error: { code: "phone_required" } }, 403),
+      [],
+    ],
     ["they never finished the form", account(false), agreed],
     ["they have not agreed to the terms", account(true), agreed.slice(0, 1)],
     ["the text is newer", account(true), agreed.map((c) => ({ ...c, version: "old" }))],

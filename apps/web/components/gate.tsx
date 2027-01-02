@@ -4,21 +4,19 @@ import { useEffect, useState, type FocusEvent, type FormEvent } from "react";
 
 import { MINIMUM_AGE, ageOn } from "@/lib/age";
 import { prepareGoogle, type FirebaseSettings } from "@/lib/google";
-import type { Identity } from "@/lib/identity";
+import { TEST_CODE, type Identity } from "@/lib/identity";
 import { GENDERS, fits, isFull, nameProblem, type DatePart } from "@/lib/signup";
 import { Seal } from "@/components/seal";
 
 /**
- * Signing up: choose a Google account, then fill in the form. Whoever has done so before
- * goes straight in after the first step.
+ * Signing up: choose a Google account, fill in the form, then enter the code that was texted
+ * to the mobile number. Whoever has done so before goes straight in after the first step.
  *
- * Without a Firebase project the button makes a test account instead, and a third step
- * stands in for checking the mobile number. With one, the number is not asked for: the API
- * takes it only from the provider, and nothing texts a code yet.
+ * Without a Firebase project the button makes a test account instead, and no message is sent.
  */
 
-const DEV_CODE = "123456";
-const CODE_PROBLEM = `That code is not right. The test code is ${DEV_CODE}.`;
+/** Asking again at once is what makes the provider refuse with "too many attempts". */
+const RESEND_AFTER_MS = 30_000;
 /** The API stores first and last name as one, of at most 200 characters. */
 const NAME_LENGTH = 80;
 
@@ -39,7 +37,6 @@ export interface Registration {
   lastName: string;
   preferredName: string;
   gender: string;
-  phone?: string;
   dateOfBirth: string;
 }
 
@@ -60,7 +57,20 @@ type Form = typeof EMPTY;
 /** By the id of the field to go back to. */
 type Errors = Partial<Record<keyof Form, string>>;
 
-function problemsWith(form: Form, asksMobile: boolean): Errors {
+/** One code that was asked for, and how far it got. */
+interface Sms {
+  /** Tells an answer to this request from a late answer to an earlier one. */
+  attempt: object;
+  phone: string;
+  /** Checks what was typed. Missing until the message is on its way. */
+  confirm?: (code: string) => Promise<void>;
+  checking?: boolean;
+  confirmed?: boolean;
+  problem?: string;
+  mayResend?: boolean;
+}
+
+function problemsWith(form: Form): Errors {
   const errors: Errors = {
     firstName: nameProblem(form.firstName, "Enter your first name"),
     lastName: nameProblem(form.lastName, "Enter your last name"),
@@ -69,7 +79,7 @@ function problemsWith(form: Form, asksMobile: boolean): Errors {
   if (!form.gender) errors.gender = "Choose an option";
 
   const { digits } = countryOf(form);
-  if (asksMobile && form.mobile.length !== digits) {
+  if (form.mobile.length !== digits) {
     errors.mobile = `A number in ${form.country} has ${digits} digits`;
   }
 
@@ -91,6 +101,9 @@ function problemsWith(form: Form, asksMobile: boolean): Errors {
 
 const countryOf = (form: Form) =>
   COUNTRIES.find((country) => country.name === form.country) ?? COUNTRIES[0];
+
+const wordsOf = (caught: unknown) =>
+  caught instanceof Error ? caught.message : "Something went wrong. Please try again.";
 
 /** In a new tab, so that a half-filled form is still there afterwards. */
 function LegalLink({ to, children }: { to: string; children: string }) {
@@ -117,20 +130,16 @@ export function Problem({ id, children }: { id: string; children?: string }) {
 
 function Step({
   number,
-  of,
   title,
   children,
 }: {
   number: number;
-  of: number;
   title: string;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <p className="text-sm text-ink-3">
-        Step {number} of {of}
-      </p>
+      <p className="text-sm text-ink-3">Step {number} of 3</p>
       <h1 className="mt-1 mb-6 font-display text-4xl font-medium text-balance">
         {title}
       </h1>
@@ -159,8 +168,9 @@ export function Gate({
   const [form, setForm] = useState(EMPTY);
   /** The fields that were left or sent off. Nobody is corrected while still typing. */
   const [checked, setChecked] = useState<(keyof Form)[]>([]);
+  const [sms, setSms] = useState<Sms | null>(null);
 
-  const steps = firebase ? 2 : 3;
+  const phone = `${countryOf(form).code}${form.mobile}`;
 
   useEffect(() => {
     if (firebase) void prepareGoogle(firebase);
@@ -169,8 +179,8 @@ export function Gate({
   // Worked out anew on every key, so a message goes as soon as its field is right.
   const problems: Errors =
     step === 3
-      ? { code: form.code === DEV_CODE ? undefined : CODE_PROBLEM }
-      : problemsWith(form, !firebase);
+      ? { code: form.code.length === 6 ? undefined : "Enter the 6 digits of the code" }
+      : problemsWith(form);
   const errors: Errors = {};
   for (const name of checked) errors[name] = problems[name];
 
@@ -222,8 +232,51 @@ export function Gate({
     setChecked(wrong);
     // Straight to the first thing that needs fixing.
     if (wrong[0]) document.getElementById(wrong[0])?.focus();
-    else if (firebase || step === 3) finish();
-    else setStep(3);
+    else if (step === 3) void checkCode();
+    else {
+      setStep(3);
+      // Back from "Change my details" with the same number, the code is still good.
+      const underway = sms?.phone === phone && (sms.confirm || !sms.problem);
+      if (!underway) void sendCode();
+    }
+  }
+
+  function updateSms(attempt: object, patch: Partial<Sms>) {
+    setSms((current) =>
+      current?.attempt === attempt ? { ...current, ...patch } : current,
+    );
+  }
+
+  async function sendCode() {
+    if (!identity) return;
+    const attempt = {};
+    change({ code: "" });
+    setChecked([]);
+    setSms({ attempt, phone });
+    // Also while there is no answer: whoever closes Google's security check never gets one.
+    setTimeout(() => updateSms(attempt, { mayResend: true }), RESEND_AFTER_MS);
+    try {
+      updateSms(attempt, { confirm: await identity.sendCode(phone) });
+    } catch (caught) {
+      updateSms(attempt, { problem: wordsOf(caught), mayResend: true });
+    }
+  }
+
+  async function checkCode() {
+    if (!sms?.confirm) return;
+    const { attempt, confirm, confirmed } = sms;
+    // A code works once. When only the step after it failed, that is all there is to repeat.
+    if (!confirmed) {
+      updateSms(attempt, { checking: true, problem: undefined });
+      try {
+        await confirm(form.code);
+      } catch (caught) {
+        updateSms(attempt, { checking: false, problem: wordsOf(caught) });
+        return;
+      }
+      updateSms(attempt, { checking: false, confirmed: true });
+    }
+    finish();
   }
 
   function finish() {
@@ -234,7 +287,6 @@ export function Gate({
       lastName: form.lastName.trim(),
       preferredName: form.preferredName.trim(),
       gender: form.gender,
-      phone: firebase ? undefined : `${countryOf(form).code}${form.mobile}`,
       dateOfBirth: [
         form.birthYear,
         form.birthMonth.padStart(2, "0"),
@@ -244,10 +296,12 @@ export function Gate({
   }
 
   const label = "mb-1.5 block text-sm font-medium";
-  const start = busy ? "One moment…" : "Start talking to Bella";
-  const failure = error && (
+  const sending = !sms?.confirm && !sms?.problem;
+  // What went wrong with one number says nothing about the next.
+  const problem = step === 3 ? (sms?.problem ?? (sms?.confirmed ? error : null)) : error;
+  const failure = problem && (
     <p role="alert" className="mt-3 text-sm text-danger">
-      {error}
+      {problem}
     </p>
   );
 
@@ -270,7 +324,7 @@ export function Gate({
 
       <main className="mx-auto w-full max-w-lg self-center px-5 py-8 lg:py-16">
         {step === 1 && (
-          <Step number={1} of={steps} title="Sign in or create your account">
+          <Step number={1} title="Sign in or create your account">
             <button
               className="btn btn-plain w-full"
               disabled={busy}
@@ -278,6 +332,7 @@ export function Gate({
                 const person = await onSignIn();
                 if (!person) return;
                 setIdentity(person);
+                setSms(null);
                 change({ firstName: person.firstName, lastName: person.lastName });
                 setStep(2);
               }}
@@ -321,7 +376,7 @@ export function Gate({
         )}
 
         {step === 2 && (
-          <Step number={2} of={steps} title="Tell Bella who you are">
+          <Step number={2} title="Tell Bella who you are">
             <form noValidate onSubmit={submit} className="flex flex-col gap-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
@@ -381,33 +436,37 @@ export function Gate({
                 <Problem id="gender">{errors.gender}</Problem>
               </div>
 
-              {!firebase && (
-                <fieldset>
-                  <legend className={label}>Mobile number</legend>
-                  <div className="flex gap-2">
-                    <select
-                      {...field("country")}
-                      className="field max-w-40"
-                      aria-label="Country"
-                    >
-                      {COUNTRIES.map(({ name, code }) => (
-                        <option key={name} value={name}>
-                          {code} {name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      {...field("mobile", true)}
-                      type="tel"
-                      className="field tabular-nums"
-                      aria-label="Mobile number"
-                      autoComplete="tel-national"
-                      maxLength={countryOf(form).digits}
-                    />
-                  </div>
-                  <Problem id="mobile">{errors.mobile}</Problem>
-                </fieldset>
-              )}
+              <fieldset>
+                <legend className={label}>Mobile number</legend>
+                <div className="flex gap-2">
+                  <select
+                    {...field("country")}
+                    className="field max-w-40"
+                    aria-label="Country"
+                  >
+                    {COUNTRIES.map(({ name, code }) => (
+                      <option key={name} value={name}>
+                        {code} {name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    {...field("mobile", true)}
+                    type="tel"
+                    className="field tabular-nums"
+                    aria-label="Mobile number"
+                    autoComplete="tel-national"
+                    maxLength={countryOf(form).digits}
+                  />
+                </div>
+                <Problem id="mobile">{errors.mobile}</Problem>
+                {firebase && (
+                  <p className="mt-1.5 text-sm text-ink-2">
+                    Google texts a code to this number, to check that it is yours. Your
+                    operator may charge for the message.
+                  </p>
+                )}
+              </fieldset>
 
               <fieldset>
                 <legend className={label}>Date of birth</legend>
@@ -458,16 +517,12 @@ export function Gate({
                 <Problem id="agreed">{errors.agreed}</Problem>
               </div>
 
-              {firebase && failure}
-              <button className="btn btn-primary mt-1" disabled={busy}>
-                {firebase ? start : "Continue"}
-              </button>
+              <button className="btn btn-primary mt-1">Continue</button>
               <p className="text-center text-sm text-ink-3">{identity?.label}</p>
               {firebase && (
                 <button
                   type="button"
                   className="btn text-ink-2"
-                  disabled={busy}
                   onClick={() => setStep(1)}
                 >
                   Use another account
@@ -478,7 +533,7 @@ export function Gate({
         )}
 
         {step === 3 && (
-          <Step number={3} of={steps} title="Check your mobile number">
+          <Step number={3} title="Check your mobile number">
             <form noValidate onSubmit={submit} className="flex flex-col gap-5">
               <div>
                 <label htmlFor="code" className={label}>
@@ -493,15 +548,42 @@ export function Gate({
                   autoComplete="one-time-code"
                 />
                 <Problem id="code">{errors.code}</Problem>
-                <p className="mt-2 text-sm text-ink-2">
-                  No message is sent while Bella is being built. Use {DEV_CODE}.
+                <p role="status" className="mt-2 text-sm text-ink-2">
+                  {!firebase
+                    ? `No message is sent with the test sign-in. Use ${TEST_CODE}.`
+                    : sending
+                      ? "Sending your code. On mobile data this can take a few seconds."
+                      : sms?.confirm &&
+                        "The code is on its way in a text message. If it has not come after half a minute, you can ask for a new one."}
                 </p>
               </div>
               {failure}
-              <button className="btn btn-primary" disabled={busy}>
-                {start}
+              <button
+                className="btn btn-primary"
+                disabled={busy || sms?.checking || !sms?.confirm}
+              >
+                {sending
+                  ? "Sending your code…"
+                  : busy || sms?.checking
+                    ? "One moment…"
+                    : "Start talking to Bella"}
               </button>
-              <button type="button" className="btn text-ink-2" onClick={() => setStep(2)}>
+              {sms?.mayResend && !sms.confirmed && (
+                <button
+                  type="button"
+                  className="btn btn-plain"
+                  disabled={sms.checking}
+                  onClick={() => void sendCode()}
+                >
+                  Send a new code
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn text-ink-2"
+                disabled={busy || sms?.checking}
+                onClick={() => setStep(2)}
+              >
                 Change my details
               </button>
             </form>

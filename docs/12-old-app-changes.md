@@ -26,7 +26,7 @@ The new app has these by design:
 
 | # | What | In the new app today | Phase |
 |---|---|---|---|
-| 1 | Google and phone sign-in, "Not you?", and changing a phone number before or after losing it | Google and "Not you?" are done, for Gmail addresses only. Phone numbers are not | 2, 6 |
+| 1 | Google and phone sign-in, "Not you?", and changing a phone number before or after losing it | Google, "Not you?" and a code by text message at sign-up are done, for Gmail addresses only. The old app also asks for a code at every later sign-in. That is missing, and so is changing a number | 2, 6 |
 | 2 | Consent tick box, privacy notice, over-18 check | At sign-up, with a draft text that the owner still has to approve. People who are moved from the old app must be asked too | 2, 7 |
 | 3 | Deleting an account, and downloading your data | Done. The sign-in record in Firebase stays | 7 |
 | 4 | Moving existing accounts, conversations and memories out of the Google Sheet | Not started | 2, 4 |
@@ -40,7 +40,7 @@ The new app has these by design:
 | 12 | Feedback that reaches somebody | Done: stored, then emailed to the owner. A server needs its mail settings first | 6 |
 | 13 | Readable dark mode, and a layout that fits small and sideways phones | Done | 6 |
 
-Before starting on phone sign-in, read commits `584f387`, `c9dc7ae` and `f5f5ee6` on `main`. They
+Before changing phone sign-in, read commits `584f387`, `c9dc7ae` and `f5f5ee6` on `main`. They
 explain why the security check failed and told people their code was never requested.
 
 ## Can wait until after the switch

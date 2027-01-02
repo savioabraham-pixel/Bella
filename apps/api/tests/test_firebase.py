@@ -77,6 +77,13 @@ async def test_a_token_from_google_is_accepted(verifier: FirebaseVerifier) -> No
     assert claims.display_name == "Asha Verma"
 
 
+async def test_only_the_provider_says_which_number_is_confirmed(
+    verifier: FirebaseVerifier,
+) -> None:
+    assert (await verifier.verify(token())).phone_number is None
+    assert (await verifier.verify(token(phone_number="+15550100"))).phone_number == "+15550100"
+
+
 async def test_a_clock_slightly_behind_googles_does_not_matter(verifier: FirebaseVerifier) -> None:
     assert (await verifier.verify(token(age=-5))).uid == "google-uid"
 

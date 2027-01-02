@@ -43,11 +43,13 @@ export function middleware(request: NextRequest) {
       "connect-src 'self'",
       process.env.NEXT_PUBLIC_API_URL ?? "",
       "https://*.googleapis.com",
+      "https://www.google.com/recaptcha/",
       isDevelopment ? "ws: http://localhost:* http://127.0.0.1:*" : "",
     ]
       .filter(Boolean)
       .join(" "),
-    "frame-src 'self' https://*.firebaseapp.com",
+    // Google's sign-in window, and its security check before a code is texted.
+    "frame-src 'self' https://*.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

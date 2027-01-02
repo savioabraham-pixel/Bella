@@ -308,7 +308,9 @@ export const api = {
       );
       return agreed ? session : null;
     } catch (caught) {
-      if (caught instanceof ApiError && caught.code === "account_not_found") return null;
+      // No account yet, or one from before mobile numbers were checked.
+      const unfinished = ["account_not_found", "phone_required"];
+      if (caught instanceof ApiError && unfinished.includes(caught.code)) return null;
       throw caught;
     }
   },

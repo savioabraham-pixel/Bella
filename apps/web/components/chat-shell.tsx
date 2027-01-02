@@ -180,9 +180,7 @@ function Shell({
       setSigningIn(true);
       setAuthError(null);
       try {
-        const response = await api.signIn(
-          await registration.identity.token(registration.phone),
-        );
+        const response = await api.signIn(await registration.identity.token());
         const next = { token: response.access_token, user: response.user };
 
         // Before anything about the person is stored, and nobody gets in without it.

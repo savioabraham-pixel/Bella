@@ -139,6 +139,22 @@ async def _resolve_existing_user(firebase_uid: str) -> tuple[uuid.UUID, str] | N
     return uuid.UUID(str(row["id"])), str(row["status"])
 
 
+def _constraint(exc: IntegrityError) -> str:
+    """The unique constraint that refused a row. SQLAlchemy wraps the driver's own error."""
+    cause = getattr(exc.orig, "__cause__", None)
+    return getattr(cause, "constraint_name", None) or ""
+
+
+def _phone_required() -> ForbiddenError:
+    return ForbiddenError("Please confirm your mobile number first.", code="phone_required")
+
+
+def _phone_taken() -> ConflictError:
+    return ConflictError(
+        "This mobile number already belongs to another Bella account.", code="phone_taken"
+    )
+
+
 async def _provision_user(db: AsyncSession, user_id: uuid.UUID, claims: IdentityClaims) -> User:
     """Create the identity, profile and quota rows for a first-time sign-in.
 
@@ -167,7 +183,9 @@ async def _provision_user(db: AsyncSession, user_id: uuid.UUID, claims: Identity
                 db.add(candidate)
                 await db.flush()
         except IntegrityError as exc:
-            constraint = getattr(exc.orig, "constraint_name", "") or ""
+            constraint = _constraint(exc)
+            if "phone" in constraint:
+                raise _phone_taken() from exc
             is_display_id_clash = "display_id" in constraint
             if not is_display_id_clash or attempt == _DISPLAY_ID_ATTEMPTS - 1:
                 logger.warning("user_provisioning_conflict", constraint=constraint)
@@ -300,6 +318,11 @@ async def establish_session(
     if existing is None and not create:
         raise NotFoundError("There is no account for this sign-in yet.", code="account_not_found")
 
+    # The page asks for the code, but anyone can call the API without the page. The provider
+    # puts a number in its token only once a code sent to that number was entered.
+    if existing is None and not claims.phone_number:
+        raise _phone_required()
+
     user_id = existing[0] if existing else uuid.uuid4()
     is_new = existing is None
 
@@ -311,7 +334,19 @@ async def establish_session(
             # Keep the contact details in step with the provider, which owns them.
             user.email = claims.email or user.email
             user.email_verified = claims.email_verified or user.email_verified
-            user.phone_e164 = claims.phone_number or user.phone_e164
+            if claims.phone_number and claims.phone_number != user.phone_e164:
+                try:
+                    async with db.begin_nested():
+                        user.phone_e164 = claims.phone_number
+                        user.phone_verified = True
+                        await db.flush()
+                except IntegrityError as exc:
+                    if "phone" in _constraint(exc):
+                        raise _phone_taken() from exc
+                    raise
+            # An account from before numbers were checked.
+            if user.phone_e164 is None:
+                raise _phone_required()
 
         user.last_seen_at = _now()
 

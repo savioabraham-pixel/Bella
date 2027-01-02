@@ -77,12 +77,17 @@ export default function LegalPage() {
 
         <Section title="Who else handles it">
           <p>
-            Google signs you in. Google&apos;s Gemini service writes Bella&apos;s replies,
-            names and summarises your conversations, and picks out what to remember. For
-            this, Google receives your message, the conversation so far or a summary of
-            its older part, what Bella remembers about you, the name you want to be
-            called, the language you picked and your local time. Your date of birth,
-            gender, mobile number and email address are not sent with it.
+            Google signs you in. It also texts a code to your mobile number, to check that
+            the number is yours. Google stores the number and uses it to prevent spam and
+            abuse in its services.
+          </p>
+          <p className="mt-3">
+            Google&apos;s Gemini service writes Bella&apos;s replies, names and summarises
+            your conversations, and picks out what to remember. For this, Google receives
+            your message, the conversation so far or a summary of its older part, what
+            Bella remembers about you, the name you want to be called, the language you
+            picked and your local time. Your date of birth, gender, mobile number and
+            email address are not sent with it.
           </p>
           <p className="mt-3">
             Feedback goes to Savio by email, with your name, your Bella ID and your email
@@ -101,8 +106,8 @@ export default function LegalPage() {
             Three things stay after that. A security log keeps when you signed in and when
             the account was deleted, under a random number and with your internet address
             as a scrambled code. Google&apos;s sign-in service keeps your email address,
-            your name and a link to your photo. Feedback stays in the mailbox it was sent
-            to. Write to {contactLink} to have the last two removed.
+            your mobile number, your name and a link to your photo. Feedback stays in the
+            mailbox it was sent to. Write to {contactLink} to have the last two removed.
           </p>
         </Section>
 
