@@ -38,7 +38,7 @@ def init_engine(settings: Settings) -> AsyncEngine:
         pool_size=settings.database_pool_size,
         max_overflow=settings.database_max_overflow,
         pool_timeout=settings.database_pool_timeout,
-        pool_pre_ping=True,  # survives Cloud SQL dropping idle connections
+        pool_pre_ping=True,  # survives a restart of the database
         pool_recycle=1800,
         connect_args={"server_settings": {"application_name": settings.service_name}},
     )

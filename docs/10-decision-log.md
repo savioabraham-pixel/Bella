@@ -211,6 +211,21 @@ so many users that place names need another source.
 
 ---
 
+**ADR-020 — One rented server instead of Google Cloud**
+
+The plan was Cloud Run, Cloud SQL, Memorystore and Terraform, for $200 to $500 a month. Bella is for
+about twenty people, and nobody is paid to look after her. She runs on one Contabo server with Docker
+Compose, where the cost is fixed and one script does everything. The containers are the same either
+way, so moving to a cloud later changes the setup and not the code.
+*Cost:* when the server is down, Bella is down. Updates, the restore and the watching are our own
+work, and there is no alerting yet. Backups are on the server itself until there is a second place for
+them. The server is in Europe, so people in India wait a little longer, and their data leaves the
+country.
+*Reconsider if:* an outage of a few hours becomes a real problem, one server gets too small, or the
+data has to stay in India.
+
+---
+
 ## Open questions for the owner
 
 1. **Who owns this going forward?** The stack in [03](03-tech-stack.md) assumes at least one
@@ -230,5 +245,5 @@ so many users that place names need another source.
    held without a consent record. Migrating them requires a conversation with each person.
    Who has it, and when?
 
-5. **Budget.** ~$200–500/month is the honest range for the target. If the ceiling is lower,
-   [07 §7](07-infra-devops.md#7-cost-model) lists what to trade and what it costs in resilience.
+5. **Backups outside the server.** Where may copies of everybody's conversations be kept? Until
+   there is an answer, losing the server means losing them ([07 §6](07-infra-devops.md#6-reliability)).

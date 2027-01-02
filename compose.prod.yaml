@@ -1,97 +1,214 @@
-# Production-image verification stack.
+# Bella on a server of her own. infra/server/README.md says how to install and run it.
 #
-# This is NOT how production runs — that is Cloud Run, defined in infra/terraform. The
-# purpose here is to prove, locally and in CI, that the production build targets compile,
-# boot, and pass their healthchecks before an image is promoted.
-#
-#   docker compose -f compose.yaml -f compose.prod.yaml up --build
-#
-# Secrets come from the environment; there are no defaults, so a missing value fails
-# loudly at startup rather than silently running with a development credential.
+# It stands alone and shares nothing with compose.yaml, which is for development. Run it
+# through infra/server/bella.sh, which makes the settings in .env.prod. A missing setting
+# stops everything here instead of falling back on a development value.
 
 name: bella-prod
 
-x-prod-env: &prod-env
+x-service: &service
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: local
+
+x-app: &app
+  <<: *service
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+  cap_drop:
+    - ALL
+
+x-api: &api
+  <<: *app
+  build:
+    context: ./apps/api
+    dockerfile: ../../infra/docker/api/Dockerfile
+    target: prod
+  image: bella-api:latest
+
+x-api-env: &api-env
   ENVIRONMENT: production
   LOG_LEVEL: INFO
   LOG_FORMAT: json
-  DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
-  REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
-  # At least 32 characters: openssl rand -hex 32
-  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
-  # compose.yaml's development values would otherwise carry over into this file.
+  DATABASE_URL: postgresql://bella_app:${BELLA_APP_PASSWORD:?}@postgres:5432/bella
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:?}
   AUTH_PROVIDER: firebase
-  FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID is required}
+  FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?}
   LLM_PROVIDER: gemini
-  LLM_API_KEY: ${LLM_API_KEY:?LLM_API_KEY is required}
+  LLM_API_KEY: ${LLM_API_KEY:?}
   # Without these, feedback is stored but nobody is told.
   FEEDBACK_EMAIL: ${FEEDBACK_EMAIL:-}
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USERNAME: ${SMTP_USERNAME:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-  REFRESH_COOKIE_SECURE: "true"
-  # Deployed browsers call the API on its own hostname, without the /api prefix.
-  REFRESH_COOKIE_PATH: /v1/auth
-  CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
-  TRUSTED_HOSTS: ${TRUSTED_HOSTS:?TRUSTED_HOSTS is required}
-  OTEL_ENABLED: "true"
-  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  # The browser reaches the API on Bella's own address, under /api/v1.
+  REFRESH_COOKIE_PATH: /api/v1/auth
+  CORS_ORIGINS: https://${DOMAIN:?}
+  # localhost is the container's own health check.
+  TRUSTED_HOSTS: ${DOMAIN:?},localhost
 
 services:
-  api:
-    build:
-      context: ./apps/api
-      dockerfile: ../../infra/docker/api/Dockerfile
-      target: prod
-    image: bella-api:${IMAGE_TAG:-latest}
-    environment: *prod-env
-    # No source mount: the image is the artefact. `!reset`, because a plain empty list is
-    # merged with the one in compose.yaml and removes nothing.
-    volumes: !reset []
+  # The only service that can be reached from outside.
+  caddy:
+    <<: *service
+    image: caddy:2.11-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    labels:
+      bella.files: ${SERVER_FILES:-}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      # The HTTPS certificates. Let's Encrypt limits how often they can be asked for again.
+      - caddy-data:/data
+      - caddy-config:/config
     read_only: true
-    tmpfs:
-      - /tmp:size=64m
-    security_opt:
-      - no-new-privileges:true
     cap_drop:
       - ALL
-    deploy:
-      resources:
-        limits:
-          cpus: "2"
-          memory: 1G
+    cap_add:
+      - NET_BIND_SERVICE
+    # It would wait for open connections. A reply that is cut off resumes by itself.
+    stop_grace_period: 2s
+    networks: [front]
 
   web:
+    <<: *app
     build:
       context: ./apps/web
       dockerfile: ../../infra/docker/web/Dockerfile
       target: prod
-      args:
-        # Compiled into the browser bundle, so setting it at run time would be too late.
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
-    image: bella-web:${IMAGE_TAG:-latest}
+    image: bella-web:latest
     environment:
-      NODE_ENV: production
-      API_INTERNAL_URL: ${API_INTERNAL_URL:-http://api:8000}
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
       AUTH_PROVIDER: firebase
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID is required}
-      FIREBASE_API_KEY: ${FIREBASE_API_KEY:?FIREBASE_API_KEY is required}
-    volumes: !reset []
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?}
+      FIREBASE_API_KEY: ${FIREBASE_API_KEY:?}
+    # It has nothing to finish, and pages wait until the new one is there.
+    stop_grace_period: 2s
     deploy:
       resources:
         limits:
-          cpus: "1"
-          memory: 512M
+          memory: 1G
+    networks: [front]
 
-  # Developer tooling has no place in a production-shaped stack.
-  mailpit:
-    profiles: ["never"]
+  api:
+    <<: *api
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    networks: [front, back]
+
+  migrate:
+    <<: *api
+    profiles: ["tools"]
+    restart: "no"
+    environment:
+      <<: *api-env
+      # Migrations need the role that owns the tables. bella.sh names another database when it
+      # brings a backup up to date.
+      DATABASE_URL: postgresql://bella_migrator:${BELLA_MIGRATOR_PASSWORD:?}@postgres:5432/${MIGRATE_DATABASE:-bella}
+    command: ["alembic", "upgrade", "head"]
+    networks: [back]
+
+  postgres:
+    <<: *service
+    build:
+      context: ./infra/docker/postgres
+      target: prod
+    image: bella-postgres:latest
+    environment:
+      POSTGRES_USER: bella
+      POSTGRES_DB: bella
+      # Read once, when the database is created. Changing them later in .env.prod locks Bella out.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      BELLA_MIGRATOR_PASSWORD: ${BELLA_MIGRATOR_PASSWORD:?}
+      BELLA_APP_PASSWORD: ${BELLA_APP_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: "--locale=C.UTF-8 --encoding=UTF8"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    shm_size: 256m
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U bella -d bella"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [back]
+
+  redis:
+    <<: *service
+    image: redis:7.4-alpine
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [back]
+
+  # One copy of the database a day, in ./backups.
+  backup:
+    <<: *service
+    image: bella-postgres:latest
+    init: true
+    entrypoint: ["bash", "/backup.sh"]
+    # The image asks for SIGINT, which bash ignores while it waits.
+    stop_signal: SIGTERM
+    environment:
+      PGHOST: postgres
+      PGUSER: bella
+      PGDATABASE: bella
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    labels:
+      bella.files: ${SERVER_FILES:-}
+    configs:
+      - source: backup
+        target: /backup.sh
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # `bella.sh ps` shows it as unhealthy when the last daily copy is more than 26 hours old.
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -name 'daily-*.dump' -mmin -1560 | grep -q ."]
+      interval: 1m
+      start_period: 2m
+      start_interval: 2s
+    networks: [back]
+
+configs:
+  caddyfile:
+    file: ./infra/server/Caddyfile
+  backup:
+    file: ./infra/server/backup.sh
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:
+
+networks:
+  front:
+  # No way in from outside, and no way out.
+  back:
+    internal: true

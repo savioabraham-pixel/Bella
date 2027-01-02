@@ -16,7 +16,7 @@ Written on branch `beta`. Nothing here changes `main`.
 | 04 | [Data model](04-data-model.md) | Postgres schema, pgvector memory design, retention |
 | 05 | [API contract](05-api-contract.md) | Every endpoint, auth, streaming, error envelope |
 | 06 | [Security & privacy](06-security-privacy.md) | Threat model, authz, PII, DPDP/GDPR obligations |
-| 07 | [Infrastructure & DevOps](07-infra-devops.md) | Environments, IaC, CI/CD, cost |
+| 07 | [Infrastructure & DevOps](07-infra-devops.md) | Environments, the server, CI/CD, backups, cost |
 | 08 | [Observability & quality](08-observability-quality.md) | Logging, tracing, evals, test strategy |
 | 09 | [Migration roadmap](09-migration-roadmap.md) | Phased plan, sequencing, exit criteria per phase |
 | 10 | [Decision log (ADRs)](10-decision-log.md) | The 14 decisions that define the architecture, each with rationale |

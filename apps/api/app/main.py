@@ -30,7 +30,7 @@ from app.modules.threads.generation import drain
 
 logger = get_logger(__name__)
 
-# Cloud Run kills a container ten seconds after asking it to stop.
+# Docker kills a container ten seconds after asking it to stop.
 _SHUTDOWN_GRACE_SECONDS = 8.0
 
 

@@ -2,18 +2,16 @@
 #
 # Bella Postgres — pgvector plus the tuning and roles the application expects.
 #
-# Production runs Cloud SQL, which provides its own image; this exists so that local and
-# CI environments are schema- and extension-identical to production rather than
-# "close enough".
+#   prod    what the server runs
+#   dev     + the database for the tests (the default)
 
 ARG PG_MAJOR=17
-FROM pgvector/pgvector:pg${PG_MAJOR}
+FROM pgvector/pgvector:pg${PG_MAJOR} AS prod
 
 # Scripts in this directory run once, in lexical order, on first initialisation of an
 # empty data directory.
-COPY initdb/ /docker-entrypoint-initdb.d/
+COPY initdb/01-roles.sql initdb/02-extensions.sql /docker-entrypoint-initdb.d/
 
-# Sensible local defaults. Cloud SQL is configured through Terraform instead.
 CMD ["postgres", \
      "-c", "max_connections=200", \
      "-c", "shared_buffers=256MB", \
@@ -24,3 +22,7 @@ CMD ["postgres", \
      "-c", "log_min_duration_statement=500", \
      "-c", "log_lock_waits=on", \
      "-c", "track_io_timing=on"]
+
+FROM prod AS dev
+
+COPY initdb/03-test-database.sql /docker-entrypoint-initdb.d/

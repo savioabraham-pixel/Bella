@@ -125,13 +125,14 @@ The browser never holds the model's API key. Postgres itself checks whose row is
 
 ## Putting it on a server
 
-Don't do this yet. The included database uses development passwords, and nothing sets up HTTPS or backups. The API refuses to start in production with the test sign-in, so a server needs [real Google sign-in](DEVELOPMENT.md#use-real-google-sign-in) too. The plan for hosting is in [docs/07-infra-devops.md](docs/07-infra-devops.md).
+Don't use `make` for this: it starts the development version, with passwords that are public. [infra/server/README.md](infra/server/README.md) explains the real installation. One script sets up HTTPS, random passwords and a daily backup, and also updates and restores Bella. You need a server with Docker, a domain, a Firebase project for the Google sign-in and a Gemini key.
 
 ## Documentation
 
 | Document | Read it for |
 |---|---|
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Working on the code: tests, migrations, updating, known traps |
+| [infra/server/README.md](infra/server/README.md) | Running Bella on a server: install, update, backups, restore |
 | [docs/README.md](docs/README.md) | The design: architecture, data model, API, security, roadmap |
 | [docs/10-decision-log.md](docs/10-decision-log.md) | Why each technology was chosen |
 | [docs/11-status.md](docs/11-status.md) | Progress against the roadmap, as of August 2026 |

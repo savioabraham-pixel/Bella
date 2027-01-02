@@ -36,7 +36,8 @@ no personal data; no `innerHTML` path renders model output.
 
 - Monorepo scaffolding: `apps/web`, `apps/api`, `apps/workers`, `packages/*`, `infra/*`.
 - `docker compose` local stack with mock providers; `make bootstrap`.
-- Terraform for staging: VPC, Cloud SQL, Redis, GCS, Cloud Run, Secret Manager.
+- A server to run on: `compose.prod.yaml` and [infra/server](../infra/server/README.md)
+  ([ADR-020](10-decision-log.md) dropped Google Cloud and staging).
 - CI skeleton: lint, type-check, test, build, deploy to staging.
 - FastAPI app with health checks, error envelope, request IDs, structured logging, OTel.
 - Alembic + the full schema from [04](04-data-model.md).

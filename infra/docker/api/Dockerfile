@@ -110,8 +110,8 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
     CMD curl --fail --silent http://localhost:8000/health || exit 1
 
-# Gunicorn supervises; uvicorn workers do the serving. Cloud Run terminates TLS and
-# provides its own timeout, so keep-alive is short and the app timeout generous enough
+# Gunicorn supervises; uvicorn workers do the serving. Caddy terminates TLS in
+# front of it, so keep-alive is short and the app timeout generous enough
 # for a streaming response to finish.
 CMD ["gunicorn", "app.main:app", \
      "--worker-class", "uvicorn.workers.UvicornWorker", \
@@ -122,5 +122,6 @@ CMD ["gunicorn", "app.main:app", \
      "--keep-alive", "5", \
      "--max-requests", "10000", \
      "--max-requests-jitter", "1000", \
+     "--no-control-socket", \
      "--access-logfile", "-", \
      "--error-logfile", "-"]

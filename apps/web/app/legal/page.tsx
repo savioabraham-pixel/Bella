@@ -78,6 +78,10 @@ export default function LegalPage() {
 
         <Section title="Who else handles it">
           <p>
+            Bella runs on a server in Europe that is rented from Contabo, a German
+            company. What she keeps about you is stored there.
+          </p>
+          <p className="mt-3">
             Google signs you in. It also texts a code to your mobile number, to check that
             the number is yours. Google stores the number and uses it to prevent spam and
             abuse in its services.
@@ -108,9 +112,15 @@ export default function LegalPage() {
         <Section title="How long">
           <p>
             Until you delete it. A conversation you delete is removed from Bella&apos;s
-            database at once and cannot be brought back. What Bella remembers from it
+            database at once, and you cannot bring it back. What Bella remembers from it
             stays until you delete that too, in My Memory. When you delete your account,
             the same happens to everything listed above.
+          </p>
+          <p className="mt-3">
+            Once a day, and before each update, Bella&apos;s database is copied as a
+            backup on the same server. Each copy is deleted after about two weeks, so what
+            you delete can stay in a backup for that long. Backups are only used to repair
+            Bella.
           </p>
           <p className="mt-3">
             Three things stay after that. A security log keeps when you signed in and when

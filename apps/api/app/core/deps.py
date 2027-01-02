@@ -43,7 +43,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 def client_ip(request: Request) -> str | None:
     """Left-most X-Forwarded-For entry, else the socket address.
 
-    Trustworthy only because Cloud Run terminates the connection and rewrites the header;
+    Trustworthy only because Caddy is the one way in and replaces whatever the caller sent;
     the value is hashed before storage in any case, so a spoofed one costs nothing.
     """
     if forwarded := request.headers.get("x-forwarded-for"):

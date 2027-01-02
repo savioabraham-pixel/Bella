@@ -8,21 +8,18 @@
 --   bella_migrator  owns the schema, runs Alembic, has DDL rights
 --   bella_app       the runtime role — DML only, and RLS applies to it
 --
--- Passwords here are local-only. Cloud SQL uses IAM authentication instead.
+-- The server gives each role a password of its own through the environment; compose.prod.yaml
+-- refuses to start without them. The ones written here are for development.
 
 \set ON_ERROR_STOP on
 
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bella_migrator') THEN
-        CREATE ROLE bella_migrator LOGIN PASSWORD 'bella_migrator_local';
-    END IF;
+\set migrator_password bella_migrator_local
+\getenv migrator_password BELLA_MIGRATOR_PASSWORD
+\set app_password bella_app_local
+\getenv app_password BELLA_APP_PASSWORD
 
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bella_app') THEN
-        CREATE ROLE bella_app LOGIN PASSWORD 'bella_app_local';
-    END IF;
-END
-$$;
+CREATE ROLE bella_migrator LOGIN PASSWORD :'migrator_password';
+CREATE ROLE bella_app LOGIN PASSWORD :'app_password';
 
 GRANT CONNECT ON DATABASE bella TO bella_migrator, bella_app;
 

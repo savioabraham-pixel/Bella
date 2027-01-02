@@ -4,14 +4,13 @@
 
 | Env | Purpose | Data | Deploy |
 |---|---|---|---|
-| `local` | Development | Docker Compose, seeded synthetic data | `docker compose up` |
-| `preview` | One per pull request | Ephemeral DB from a template, synthetic data | Auto on PR open, torn down on merge |
-| `staging` | Pre-production, identical shape | Anonymised subset — **never a production dump** | Auto on merge to `main` |
-| `production` | Live | Real | Manual approval, then automated |
+| `local` | Development | Docker Compose, test accounts | `make up` |
+| `CI` | Every push to `main` and `beta`, and every pull request | Empty, thrown away | GitHub Actions |
+| `production` | Live | Real | `bella.sh deploy` on the server, by hand |
 
-Branching: trunk-based. `main` is always deployable. Short-lived feature branches, squash
-merge, conventional commits. Releases are tagged and changelogs generated — a direct answer to
-the 170 identical `Update index.html` commits.
+There is no staging. CI installs Bella with the server's own script, backs her up, restores her and
+updates her, which covers most of what staging would. Real Google sign-in, text messages and Gemini
+are only tried for real in production.
 
 ## 2. Local development
 
@@ -31,38 +30,32 @@ services:
 user. A new contributor should be running the full stack in under ten minutes with no cloud
 credentials — the mock provider server makes that possible.
 
-## 3. GCP topology
+## 3. One server
+
+[ADR-020](10-decision-log.md) says why this is one rented server at Contabo and not Google Cloud.
+`compose.prod.yaml` describes it, and [the runbook](../infra/server/README.md) says how to run it.
 
 ```
-project: bella-prod                        project: bella-staging (identical, smaller)
-├── VPC (private)
-│   ├── Cloud Run: bella-api        min=1  max=20  concurrency=60  cpu=1  mem=1Gi
-│   ├── Cloud Run: bella-worker     min=0  max=10  cpu=2  mem=2Gi  cpu-always-allocated
-│   ├── Cloud Run: bella-web        min=1  max=10
-│   ├── Cloud SQL: postgres-16      HA regional, private IP, PITR 35d, automated backups
-│   ├── Memorystore Redis           1 GB standard HA
-│   └── Serverless VPC connector
-├── GCS: bella-uploads / bella-derived / bella-tts-cache / bella-exports / bella-backups
-├── Secret Manager: provider keys, JWT signing key, DB credentials
-├── Artifact Registry: container images, vulnerability scanning on push
-├── Cloud Scheduler → Cloud Run jobs: retention sweep, memory consolidation,
-│                                     Sheets export, usage rollup, backup verification
-└── Cloud Monitoring / Logging / Trace
+internet ── 80, 443 ──► caddy ─┬─ /api/v1/* ──► api ──┬─► postgres ◄── backup, migrate
+                               │                      ├─► redis
+                               └─ the rest ───► web   └─► Gemini, Google, Open-Meteo, OpenStreetMap
 ```
 
-Region **`asia-south1` (Mumbai)** — matches the existing backend and the majority of users, and
-keeps Indian personal data in-country, which simplifies DPDP posture. Cloudflare in front gives
-US and UK users edge termination.
+- Only Caddy has open ports. It gets and renews the HTTPS certificate by itself.
+- Postgres, Redis, the backups and the migrations are on a network without a way in or out. Of the
+  services that face people, only the API is connected to it.
+- The API and the web app run without root rights, on a read-only file system.
+- The passwords are made on the server, at random, and stay there in `.env.prod`.
+- Replies go from the API through Caddy to the browser. They don't pass through Next.js.
 
-## 4. Infrastructure as Code
+The server is in Europe and most users are in India, so each request takes a fraction of a second
+longer than it would from Mumbai.
 
-Terraform, one module per concern (`network`, `database`, `cache`, `storage`, `run-service`,
-`monitoring`, `iam`), composed per environment. State in a GCS backend with locking. No console
-clicks — if it exists in production and not in `infra/terraform`, it is a defect.
+## 4. Infrastructure as code
 
-Each service gets its **own service account** with only the roles it needs. The API can read
-secrets and write to its buckets; it cannot deploy, cannot read other projects, and cannot
-delete backups.
+The server itself was set up by hand: SSH with keys only, a firewall for the ports 22, 80 and 443,
+automatic security updates, and Docker. Everything that runs on it is in this repository. The
+settings in `.env.prod` and the database exist only on the server.
 
 ## 5. CI/CD
 
@@ -71,29 +64,24 @@ PR opened
 ├─ lint          ruff, mypy --strict, eslint, prettier, tsc --noEmit
 ├─ test          pytest (unit + integration on testcontainers) · vitest · coverage gate
 ├─ security      gitleaks, pip-audit, npm audit, Trivy on the built image, Semgrep
-├─ build         API + web images → Artifact Registry, tagged with the commit SHA
-├─ preview       ephemeral env, migrations applied, seeded
-├─ e2e           Playwright against the preview URL
-└─ a11y          axe-core on the key screens
+├─ server        install, back up, restore and update with infra/server/bella.sh
+├─ e2e           Playwright (not built yet)
+└─ a11y          axe-core on the key screens (not built yet)
 
-merge to main
-├─ deploy staging (automatic)
-├─ smoke tests + a synthetic chat turn
-├─ LLM eval suite vs. the golden set (see 08)
-└─ deploy production
-   ├─ migrations as a pre-deploy Cloud Run job (forward-only, backwards-compatible)
-   ├─ canary 10% for 10 minutes, watching error rate and p95
-   ├─ promote to 100%
-   └─ auto-rollback on SLO breach
+on the server, by hand: git pull, bella.sh deploy
+├─ build the images on the server
+├─ back up the database
+├─ migrate (forward-only, backwards-compatible)
+├─ replace the services that changed; Caddy holds requests until they answer
+└─ check the page and the API through the public address
 ```
 
 **Migration discipline.** Expand → migrate → contract. Add the column, backfill, dual-write,
 switch reads, then drop the old column in a later release. Never a destructive migration in the
 same deploy as the code that needs it.
 
-**Secrets.** Only in Secret Manager, injected as env vars at runtime. No `.env` in an image,
-no secret in CI logs. Rotation: provider keys quarterly, JWT signing key monthly with an
-overlap window.
+**Secrets.** Only in `.env.prod` on the server, readable by root and injected as env vars at
+runtime. No `.env` in an image, no secret in CI logs. A new `JWT_SECRET` signs everybody out.
 
 ## 6. Reliability
 
@@ -116,35 +104,21 @@ overlap window.
 - Backpressure: queue depth thresholds shed non-critical work (embeddings, title generation)
   before user-facing work.
 
-**Backups.** Cloud SQL automated backups plus 35-day PITR. Weekly logical dump to a separate
-bucket with a distinct retention lock. **Restore is tested monthly** into a scratch project —
-an untested backup is not a backup. GCS buckets have versioning and a lifecycle policy.
+**Backups.** The whole database once a day and before every update, kept for 14 days. CI restores
+one on every push. They are on the same disk as the database, so losing the server still means
+losing everything. Copies somewhere else are the next step.
 
-**DR.** RPO 1 hour, RTO 4 hours. Documented runbook: restore DB from PITR, redeploy the last
-known-good image tag, replay the queue, verify with the smoke suite.
+**DR.** After a mistake or a bad update, up to a day of conversations is lost, and a restore takes
+minutes. Nothing covers the loss of the server yet.
 
 ## 7. Cost model
 
-Order-of-magnitude, monthly, at ~50 daily active users:
+The server costs the same every month, however much Bella is used. Two things grow with use:
 
-| Item | Estimate |
-|---|---|
-| Cloud Run (api min=1, web min=1, workers) | $40–70 |
-| Cloud SQL (db-g1-small HA) | $70–100 |
-| Memorystore Redis 1 GB | $35 |
-| GCS + egress | $5–15 |
-| LLM tokens | $30–150 — the dominant variable; depends entirely on context discipline |
-| ElevenLabs | $22–99 — **the cache is the lever**; identical replies must not re-synthesise |
-| Cloudflare, Sentry, monitoring | $0–50 |
-| **Total** | **~$200–500/month** |
+- Gemini, for every reply, summary, title and memory. The daily limit per person caps it.
+- Google's text messages, one for each sign-up.
 
-Compared with today's near-zero (Pages + one scale-to-zero Cloud Run + free Sheets), this is
-the actual price of durability, authorisation and support. Reductions if that matters: drop
-Cloud SQL HA in favour of a single zone with PITR (−$40), use Upstash serverless Redis (−$30),
-run min-instances 0 and accept cold starts (−$25), and be ruthless about prompt size.
-
-Cost controls: per-user token ceilings, a budget alert at 80%, a hard cap that degrades to a
-cheaper model rather than failing, and a daily cost-per-user dashboard.
+The number of accounts has no limit, so set a budget alert in the Google Cloud console.
 
 ## 8. Operations
 

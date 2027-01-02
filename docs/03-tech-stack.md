@@ -170,6 +170,9 @@ are wrapped in explicit delimiters and labelled untrusted; the prompt's existing
 
 ## Infrastructure
 
+[ADR-020](10-decision-log.md) replaced the Google Cloud rows of this table with one rented server.
+[07](07-infra-devops.md#3-one-server) describes it.
+
 | Layer | Choice | Why |
 |---|---|---|
 | Cloud | **GCP** | Firebase, the existing Cloud Run service, Cloud SQL and GCS are already there. Consolidation beats a marginally cheaper alternative. |

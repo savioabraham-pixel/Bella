@@ -159,17 +159,9 @@ jobs:
       # toolchain (esbuild, vitest) and would keep this job permanently red on
       # advisories that never reach a running service.
       - name: Build production images for scanning
-        env:
-          NEXT_PUBLIC_API_URL: https://api.example.test
-          DATABASE_URL: postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder
-          REDIS_URL: redis://127.0.0.1:6379/0
-          JWT_SECRET: build-time-placeholder-not-used
-          FIREBASE_PROJECT_ID: placeholder
-          FIREBASE_API_KEY: placeholder
-          LLM_API_KEY: placeholder
-          CORS_ORIGINS: https://api.example.test
-          TRUSTED_HOSTS: "*"
-        run: docker compose -f compose.yaml -f compose.prod.yaml build api web
+        run: |
+          docker build --target prod -t bella-api:latest -f infra/docker/api/Dockerfile apps/api
+          docker build --target prod -t bella-web:latest -f infra/docker/web/Dockerfile apps/web
 
       - name: Trivy — API image
         uses: aquasecurity/trivy-action@v0.36.0
@@ -189,7 +181,7 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
 
-  # ── production images must build and boot ───────────────────────────────────
+  # ── the server setup must install, update, back up and restore ──────────────
   prod-images:
     name: Production images
     runs-on: ubuntu-latest
@@ -197,34 +189,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Build production targets
-        env:
-          NEXT_PUBLIC_API_URL: https://api.example.test
-          DATABASE_URL: postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder
-          REDIS_URL: redis://127.0.0.1:6379/0
-          JWT_SECRET: build-time-placeholder-not-used
-          FIREBASE_PROJECT_ID: placeholder
-          FIREBASE_API_KEY: placeholder
-          LLM_API_KEY: placeholder
-          CORS_ORIGINS: https://api.example.test
-          TRUSTED_HOSTS: "*"
-        run: docker compose -f compose.yaml -f compose.prod.yaml build
+      # The same script as on the server. With `localhost` as the domain, Caddy signs the
+      # certificate itself. The keys are made up: nothing here talks to Google.
+      - name: Install
+        run: printf 'localhost\nci\nci\nci\n' | sudo infra/server/bella.sh deploy
 
-      - name: Verify the API image starts and answers liveness
+      - name: Back up and restore
         run: |
-          docker run -d --name api-smoke \
-            -e DATABASE_URL=postgresql://u:p@127.0.0.1:5432/x \
-            -e REDIS_URL=redis://127.0.0.1:6379/0 \
-            -e JWT_SECRET=ci-smoke-ci-smoke-ci-smoke-ci-smoke \
-            -e AUTH_PROVIDER=firebase \
-            -e FIREBASE_PROJECT_ID=ci-smoke \
-            -e LLM_PROVIDER=gemini \
-            -e LLM_API_KEY=ci-smoke \
-            -e CORS_ORIGINS=https://example.test \
-            -e TRUSTED_HOSTS='*' \
-            -p 8000:8000 bella-api:latest
-          for _ in $(seq 1 30); do
-            curl -fsS http://localhost:8000/health && break || sleep 2
-          done
-          curl -fsS http://localhost:8000/health
-          docker rm -f api-smoke
+          sudo infra/server/bella.sh backup
+          backup=$(sudo sh -c 'ls backups/manual-*.dump')
+          echo yes | sudo infra/server/bella.sh restore "$backup"
+
+      - name: Update
+        run: sudo infra/server/bella.sh deploy
+
+      - name: Show logs on failure
+        if: failure()
+        run: sudo infra/server/bella.sh logs --no-color

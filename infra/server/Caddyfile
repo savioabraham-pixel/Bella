@@ -1,0 +1,21 @@
+# Gets and renews the HTTPS certificate by itself, and sends http:// to https://.
+{$DOMAIN} {
+	request_body {
+		max_size 1MB
+	}
+
+	# Straight to the API, so that a reply streams without passing through Next.js.
+	# lb_try_duration: while an update restarts a service, wait for it instead of failing.
+	handle /api/v1/* {
+		uri strip_prefix /api
+		reverse_proxy api:8000 {
+			lb_try_duration 20s
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			lb_try_duration 20s
+		}
+	}
+}

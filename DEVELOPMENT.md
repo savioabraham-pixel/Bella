@@ -36,7 +36,8 @@ infra/
   docker/
     api/        API image        (base → deps → dev → prod)
     web/        Web image        (deps → dev → builder → prod, standalone output)
-    postgres/   pgvector + roles, privileges and the test database
+    postgres/   pgvector + roles and privileges (prod → dev, which adds the test database)
+  server/       the script, web server settings and runbook for a real server
 packages/
   api-client/   openapi.json, written by `make openapi`; never hand-edited
 docs/           architecture, data model, API contract, roadmap
@@ -247,8 +248,8 @@ docker compose exec web pnpm format:check   # prettier, which `make check` leave
 ```
 
 They need the stack running (`make up`), and CI blocks on all of them. CI also scans for secrets and
-for packages with known security problems, builds the production images and starts the API one. A
-newly published security problem can turn it red without a change to the code.
+for packages with known security problems, and runs the server's own script: install, backup, restore
+and update. A newly published security problem can turn it red without a change to the code.
 
 Two deliberate configuration choices, recorded so they are not "fixed" later:
 
@@ -314,10 +315,11 @@ comma-separated value works in compose files; a JSON array is still accepted.
 Sessions, profiles, relationships, conversations with streamed replies, search, memory and feedback
 are built. The web app covers registration, chat, search, My Profile, My Memory, the reply language
 and feedback; relationships and the other preferences are API-only so far. Files and voice
-have database tables but no endpoints. Of the tools, the weather and place names are built.
+have database tables but no endpoints. Of the tools, the weather, air quality and place names are built.
 `app/api/v1/router.py` shows what is mounted and what comes in which phase.
 
-Nothing is deployed yet, and there is no Terraform or staging.
+Nothing is deployed yet. The setup for a server is in [infra/server](infra/server/README.md), and
+there is no staging.
 [docs/11-status.md](docs/11-status.md) compares the work with the roadmap, as of August 2026.
 
 ## The previous application

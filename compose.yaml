@@ -5,9 +5,7 @@
 #   make migrate     apply migrations
 #   make test        run the suite against the isolated test database
 #
-# Production runs on Cloud Run and is described in infra/terraform; this file is for
-# local and CI only. `compose.prod.yaml` exists to verify the production image builds
-# and boots, not to run production.
+# For development and CI only. A server runs compose.prod.yaml; see infra/server/README.md.
 
 name: bella
 
