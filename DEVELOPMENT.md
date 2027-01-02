@@ -133,7 +133,8 @@ The project needs three things in the Firebase console:
 
 - **Phone** switched on as a sign-in method
 - the Blaze plan, because Google charges for the messages
-- every country in the sign-up form allowed under **Authentication → Settings → SMS region policy**
+- the countries where your people live allowed under **Authentication → Settings → SMS region policy**.
+  The form offers every country, but Firebase sends a code only to the ones allowed there
 
 Google's documentation says that it doesn't allow `localhost` for these codes. To try the step on your
 own computer, add a made-up number with a code of your choice under **Authentication → Sign-in method

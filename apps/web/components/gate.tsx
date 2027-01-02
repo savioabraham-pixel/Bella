@@ -5,6 +5,7 @@ import { useEffect, useState, type FocusEvent, type FormEvent } from "react";
 import { MINIMUM_AGE, ageOn } from "@/lib/age";
 import { prepareGoogle, type FirebaseSettings } from "@/lib/google";
 import { TEST_CODE, type Identity } from "@/lib/identity";
+import { COUNTRIES, HOME, mobileNumber } from "@/lib/phone";
 import { GENDERS, fits, isFull, nameProblem, type DatePart } from "@/lib/signup";
 import { Seal } from "@/components/seal";
 
@@ -20,17 +21,6 @@ const RESEND_AFTER_MS = 30_000;
 /** The API stores first and last name as one, of at most 200 characters. */
 const NAME_LENGTH = 80;
 
-const COUNTRIES = [
-  { name: "India", code: "+91", digits: 10 },
-  { name: "United States", code: "+1", digits: 10 },
-  { name: "United Kingdom", code: "+44", digits: 10 },
-  { name: "United Arab Emirates", code: "+971", digits: 9 },
-  { name: "Singapore", code: "+65", digits: 8 },
-  { name: "Australia", code: "+61", digits: 9 },
-  { name: "Canada", code: "+1", digits: 10 },
-  { name: "Germany", code: "+49", digits: 11 },
-] as const;
-
 export interface Registration {
   identity: Identity;
   firstName: string;
@@ -45,7 +35,7 @@ const EMPTY = {
   lastName: "",
   preferredName: "",
   gender: "",
-  country: "India",
+  country: HOME,
   mobile: "",
   birthDay: "",
   birthMonth: "",
@@ -78,9 +68,9 @@ function problemsWith(form: Form): Errors {
   };
   if (!form.gender) errors.gender = "Choose an option";
 
-  const { digits } = countryOf(form);
-  if (form.mobile.length !== digits) {
-    errors.mobile = `A number in ${form.country} has ${digits} digits`;
+  if (!form.mobile) errors.mobile = "Enter your mobile number";
+  else if (!mobileNumber(form.mobile, form.country)) {
+    errors.mobile = "That is not a mobile number in the country you picked";
   }
 
   const age = ageOn(
@@ -98,9 +88,6 @@ function problemsWith(form: Form): Errors {
   if (!form.agreed) errors.agreed = "Tick the box to agree before you continue";
   return errors;
 }
-
-const countryOf = (form: Form) =>
-  COUNTRIES.find((country) => country.name === form.country) ?? COUNTRIES[0];
 
 const wordsOf = (caught: unknown) =>
   caught instanceof Error ? caught.message : "Something went wrong. Please try again.";
@@ -170,7 +157,7 @@ export function Gate({
   const [checked, setChecked] = useState<(keyof Form)[]>([]);
   const [sms, setSms] = useState<Sms | null>(null);
 
-  const phone = `${countryOf(form).code}${form.mobile}`;
+  const mobile = mobileNumber(form.mobile, form.country);
 
   useEffect(() => {
     if (firebase) void prepareGoogle(firebase);
@@ -211,6 +198,13 @@ export function Gate({
     };
   }
 
+  /** A number that starts with + picks its own country, which is quicker than the long list. */
+  function typeMobile(text: string) {
+    const typed = text.replace(/[^\d+ ()-]/g, "");
+    const own = typed.startsWith("+") && mobileNumber(typed, form.country)?.country;
+    change({ mobile: typed, ...(own && { country: own }) });
+  }
+
   /** A box of the date takes no digit that cannot be right, and hands on when it is full. */
   function datePart(name: DatePart, next?: DatePart) {
     return {
@@ -236,7 +230,8 @@ export function Gate({
     else {
       setStep(3);
       // Back from "Change my details" with the same number, the code is still good.
-      const underway = sms?.phone === phone && (sms.confirm || !sms.problem);
+      const underway =
+        sms && sms.phone === mobile?.number && (sms.confirm || !sms.problem);
       if (!underway) void sendCode();
     }
   }
@@ -248,7 +243,8 @@ export function Gate({
   }
 
   async function sendCode() {
-    if (!identity) return;
+    if (!identity || !mobile) return;
+    const phone = mobile.number;
     const attempt = {};
     change({ code: "" });
     setChecked([]);
@@ -438,25 +434,22 @@ export function Gate({
 
               <fieldset>
                 <legend className={label}>Mobile number</legend>
-                <div className="flex gap-2">
-                  <select
-                    {...field("country")}
-                    className="field max-w-40"
-                    aria-label="Country"
-                  >
-                    {COUNTRIES.map(({ name, code }) => (
-                      <option key={name} value={name}>
-                        {code} {name}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <select {...field("country")} className="field" aria-label="Country">
+                    {COUNTRIES.map(({ code, label }) => (
+                      <option key={code} value={code}>
+                        {label}
                       </option>
                     ))}
                   </select>
                   <input
-                    {...field("mobile", true)}
+                    {...field("mobile")}
+                    onChange={(event) => typeMobile(event.target.value)}
                     type="tel"
                     className="field tabular-nums"
                     aria-label="Mobile number"
-                    autoComplete="tel-national"
-                    maxLength={countryOf(form).digits}
+                    autoComplete="tel"
+                    maxLength={25}
                   />
                 </div>
                 <Problem id="mobile">{errors.mobile}</Problem>
@@ -537,7 +530,7 @@ export function Gate({
             <form noValidate onSubmit={submit} className="flex flex-col gap-5">
               <div>
                 <label htmlFor="code" className={label}>
-                  Code for {countryOf(form).code} {form.mobile}
+                  Code for {mobile?.formatInternational()}
                 </label>
                 <input
                   {...field("code", true)}

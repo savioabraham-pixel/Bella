@@ -60,7 +60,7 @@ Without `--cpu` and `--memory`, Colima gets 2 CPUs and 2 GB of memory. To change
 Open http://localhost:3000.
 
 1. Choose **Continue with Google**. This makes a test account on your machine and doesn't contact Google.
-2. Fill in the form. Invented details are fine, but the phone number needs the right number of digits.
+2. Fill in the form. Invented details are fine, but the phone number has to look like a real mobile number. `+1 650 555 3434` works.
 3. Enter the code `123456`.
 
 To use your own Google account instead, [switch on real sign-in](DEVELOPMENT.md#use-real-google-sign-in). Bella then checks your mobile number with [a code by text message](DEVELOPMENT.md#codes-by-text-message).
