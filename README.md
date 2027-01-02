@@ -18,10 +18,10 @@ You need Git, `make`, and Docker with Compose v2. Docker brings everything else,
 | System | Install |
 |---|---|
 | Linux | Docker Engine with the Compose plugin, Git and `make` |
-| macOS | Docker Desktop, and Apple's command line tools (`xcode-select --install`) for Git and `make` |
+| macOS | Docker Desktop or [Colima](#colima-on-a-mac), and Apple's command line tools (`xcode-select --install`) for Git and `make` |
 | Windows | Docker Desktop and WSL2, with Git and `make` inside WSL2. Run every command there. |
 
-The setup has been tested on Linux only.
+The setup has been tested on Linux only. Docker has to be running before you start: open Docker Desktop, or run `colima start`.
 
 ```bash
 git clone -b beta https://github.com/savioabraham-pixel/Bella.git
@@ -33,6 +33,25 @@ docker compose ps
 Keep the `-b beta`. Without it you get `main`, where these commands don't exist.
 
 `docker compose ps` should list five services, all `healthy` after a minute or so. If one can't start because a port is in use, free it: Bella uses 1025, 3000, 5432, 6379, 8000 and 8025.
+
+If `make bootstrap` stops with `failed to connect to the docker API`, Docker isn't running. Start it and run `make bootstrap` again.
+
+### Colima on a Mac
+
+Colima is a free alternative to Docker Desktop that you run from the terminal. Install it with [Homebrew](https://brew.sh), and link the two plugins so that Docker finds them:
+
+```bash
+brew install colima docker docker-compose docker-buildx
+mkdir -p ~/.docker/cli-plugins
+ln -sfn "$(brew --prefix)/lib/docker/cli-plugins/docker-compose" ~/.docker/cli-plugins/docker-compose
+ln -sfn "$(brew --prefix)/lib/docker/cli-plugins/docker-buildx" ~/.docker/cli-plugins/docker-buildx
+colima start --cpu 4 --memory 6
+docker info
+```
+
+`docker info` should end without a connection error. Then clone Bella into your home folder and run `make bootstrap` as above. Folders outside your home look empty to the containers.
+
+Without `--cpu` and `--memory`, Colima gets 2 CPUs and 2 GB of memory. To change them later, run `colima stop` and start it again with new numbers. Run `colima start` again each time you restart the Mac.
 
 ### Sign in
 
