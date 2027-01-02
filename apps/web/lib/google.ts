@@ -1,6 +1,6 @@
 import type { User } from "firebase/auth";
 
-import type { Identity } from "@/lib/identity";
+import { RefusedForNow, type Identity } from "@/lib/identity";
 
 /** Which Firebase project signs people in. Public: every visitor's browser is given these. */
 export interface FirebaseSettings {
@@ -55,7 +55,7 @@ const TAKEN = "This mobile number already belongs to another Bella account.";
 const PHONE_PROBLEMS: Record<string, string> = {
   "auth/invalid-phone-number": "That mobile number does not look right. Please check it.",
   "auth/too-many-requests":
-    "There were too many attempts. Wait a few minutes, then ask for a new code.",
+    "Google has had too many requests for this number and refuses more for now. Try again in a few hours, or use another number.",
   "auth/quota-exceeded":
     "Bella has sent as many messages as she may today. Please try again tomorrow.",
   "auth/operation-not-allowed":
@@ -71,10 +71,13 @@ const PHONE_PROBLEMS: Record<string, string> = {
   "auth/account-exists-with-different-credential": TAKEN,
 };
 
+const FOR_NOW = ["auth/too-many-requests", "auth/quota-exceeded"];
+
 function phoneProblem(what: string, caught: unknown, otherwise: string): Error {
   const code = codeOf(caught);
   console.error(what, code || caught);
-  return new Error(PHONE_PROBLEMS[code] ?? otherwise);
+  const words = PHONE_PROBLEMS[code] ?? otherwise;
+  return FOR_NOW.includes(code) ? new RefusedForNow(words) : new Error(words);
 }
 
 /**

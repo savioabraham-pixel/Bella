@@ -4,7 +4,7 @@ import { useEffect, useState, type FocusEvent, type FormEvent } from "react";
 
 import { MINIMUM_AGE, ageOn } from "@/lib/age";
 import { prepareGoogle, type FirebaseSettings } from "@/lib/google";
-import { TEST_CODE, type Identity } from "@/lib/identity";
+import { RefusedForNow, TEST_CODE, type Identity } from "@/lib/identity";
 import { COUNTRIES, HOME, mobileNumber } from "@/lib/phone";
 import { GENDERS, fits, isFull, nameProblem, type DatePart } from "@/lib/signup";
 import { Seal } from "@/components/seal";
@@ -18,6 +18,8 @@ import { Seal } from "@/components/seal";
 
 /** Asking again at once is what makes the provider refuse with "too many attempts". */
 const RESEND_AFTER_MS = 30_000;
+/** Once it has refused. Google allows one number about five codes in four hours. */
+const REFUSED_MS = 60 * 60_000;
 /** The API stores first and last name as one, of at most 200 characters. */
 const NAME_LENGTH = 80;
 
@@ -58,6 +60,8 @@ interface Sms {
   confirmed?: boolean;
   problem?: string;
   mayResend?: boolean;
+  /** The provider wants no more requests, so nothing on the page may make one. */
+  refused?: boolean;
 }
 
 function problemsWith(form: Form): Errors {
@@ -231,7 +235,9 @@ export function Gate({
       setStep(3);
       // Back from "Change my details" with the same number, the code is still good.
       const underway =
-        sms && sms.phone === mobile?.number && (sms.confirm || !sms.problem);
+        sms &&
+        sms.phone === mobile?.number &&
+        (sms.confirm || sms.refused || !sms.problem);
       if (!underway) void sendCode();
     }
   }
@@ -240,6 +246,12 @@ export function Gate({
     setSms((current) =>
       current?.attempt === attempt ? { ...current, ...patch } : current,
     );
+  }
+
+  function failSms(attempt: object, caught: unknown) {
+    const refused = caught instanceof RefusedForNow;
+    updateSms(attempt, { checking: false, problem: wordsOf(caught), refused });
+    if (refused) setTimeout(() => updateSms(attempt, { refused: false }), REFUSED_MS);
   }
 
   async function sendCode() {
@@ -254,7 +266,8 @@ export function Gate({
     try {
       updateSms(attempt, { confirm: await identity.sendCode(phone) });
     } catch (caught) {
-      updateSms(attempt, { problem: wordsOf(caught), mayResend: true });
+      updateSms(attempt, { mayResend: true });
+      failSms(attempt, caught);
     }
   }
 
@@ -267,7 +280,7 @@ export function Gate({
       try {
         await confirm(form.code);
       } catch (caught) {
-        updateSms(attempt, { checking: false, problem: wordsOf(caught) });
+        failSms(attempt, caught);
         return;
       }
       updateSms(attempt, { checking: false, confirmed: true });
@@ -553,7 +566,7 @@ export function Gate({
               {failure}
               <button
                 className="btn btn-primary"
-                disabled={busy || sms?.checking || !sms?.confirm}
+                disabled={busy || sms?.checking || sms?.refused || !sms?.confirm}
               >
                 {sending
                   ? "Sending your code…"
@@ -561,7 +574,7 @@ export function Gate({
                     ? "One moment…"
                     : "Start talking to Bella"}
               </button>
-              {sms?.mayResend && !sms.confirmed && (
+              {sms?.mayResend && !sms.refused && !sms.confirmed && (
                 <button
                   type="button"
                   className="btn btn-plain"

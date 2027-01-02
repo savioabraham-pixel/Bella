@@ -13,6 +13,9 @@ export interface Identity {
   token: () => Promise<string>;
 }
 
+/** Too much was asked of the provider. Asking again only keeps it refusing. */
+export class RefusedForNow extends Error {}
+
 /** The test sign-in sends no message, so everybody gets the same code. */
 export const TEST_CODE = "123456";
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { googleIdentity } from "@/lib/google";
+import { RefusedForNow } from "@/lib/identity";
 
 const sdk = vi.hoisted(() => ({
   GoogleAuthProvider: class {
@@ -131,11 +132,17 @@ describe("the code for the mobile number", () => {
     expect(elements[0]).not.toBe(elements[1]);
   });
 
-  it("does not make too many attempts worse", async () => {
+  it.each([
+    ["auth/too-many-requests", /few hours/],
+    ["auth/quota-exceeded", /tomorrow/],
+  ])("does not ask again after %s, and says how long it takes", async (code, message) => {
     const { identity } = await person();
-    sdk.verifyPhoneNumber.mockRejectedValue({ code: "auth/too-many-requests" });
+    sdk.verifyPhoneNumber.mockRejectedValue({ code });
 
-    await expect(identity.sendCode(PHONE)).rejects.toThrow(/too many attempts/);
+    const refusal = await identity.sendCode(PHONE).catch((caught: unknown) => caught);
+
+    expect(refusal).toBeInstanceOf(RefusedForNow);
+    expect((refusal as Error).message).toMatch(message);
     expect(sdk.verifyPhoneNumber).toHaveBeenCalledTimes(1);
   });
 
